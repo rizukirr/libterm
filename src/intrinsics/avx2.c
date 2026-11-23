@@ -18,7 +18,7 @@
 
 /* Cell layout: {u32 ch, u32 fg, u32 bg, u32 _reserved} = 16 bytes.
  * AVX2 ymm = 32 bytes = 2 cells exactly. Byte-equal across [0, b)
- * implies cell-equal for cells fully in [0, b); byte-level SIMD scan
+ * implies cell-equal for cells fully in [0, b). Byte-level SIMD scan
  * + (byte_idx / 16) gives the correct first-differing-cell index. */
 
 int lt__simd_diff_first_differ_cell(const struct lt_cell *a,

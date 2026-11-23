@@ -91,7 +91,7 @@ int lt_present(void) {
   int mc = 0, rc = 0, rest = 0, run_len = 0, run_end = 0, skip = 0;
 
   for (int y = 0; y < lt__g.height; y++) {
-    /* A forced repaint visits every row; otherwise only dirty ones. */
+    /* A forced repaint visits every row, otherwise only dirty ones. */
     if (!force && !lt__g.dirty_rows[y])
       continue;
 
@@ -165,7 +165,7 @@ int lt_present(void) {
   }
 
   /* termbox2 parity: repark the physical cursor at the user cursor (when
-   * visible) so it survives the paint — clamped in case a resize shrank the
+   * visible) so it survives the paint, clamped in case a resize shrank the
    * viewport. Inside the sync bracket so the move lands atomically. */
   if (lt__g.cursor_x >= 0) {
     int ux = lt__g.cursor_x;
@@ -193,7 +193,7 @@ int lt_invalidate(void) {
 
   /* Force a full repaint on the next present. Also invalidate the SGR cache AND
    * the cursor-position cache so the first run re-emits colors/attrs from
-   * scratch and re-issues a cursor move — after an out-of-band write (raw
+   * scratch and re-issues a cursor move. After an out-of-band write (raw
    * lt_send) the terminal's real SGR state AND cursor position are unknown. */
   lt__g.force_repaint = true;
   lt__g.cur_fg = 0xFFFFFFFF;
@@ -232,7 +232,7 @@ int lt_set_cursor(int x, int y) {
 int lt_hide_cursor(void) {
   if (!lt__g.initialized)
     return LT_ERR_NOT_INIT;
-  /* Idempotent: already hidden (the init default) emits nothing — mirrors
+  /* Idempotent: already hidden (the init default) emits nothing. Mirrors
    * tb_hide_cursor's cursor_x >= 0 guard. */
   if (lt__g.cursor_x < 0)
     return LT_OK;
@@ -244,7 +244,7 @@ int lt_hide_cursor(void) {
 int lt_show_cursor(void) {
   if (!lt__g.initialized)
     return LT_ERR_NOT_INIT;
-  /* libterm addition (termbox2 has no show API — visibility is implied by
+  /* libterm addition (termbox2 has no show API, visibility is implied by
    * tb_set_cursor). Adopt the current physical position as the user cursor
    * so state stays coherent: a following lt_hide_cursor really hides.
    * Prefer lt_set_cursor for termbox2 semantics. */
@@ -307,7 +307,7 @@ int lt_sendf(const char *fmt, ...) {
 
   if (n < 0)
     return LT_ERR;
-  /* vsnprintf returns the length it *would* have written; clamp to what
+  /* vsnprintf returns the length it *would* have written. Clamp to what
    * actually landed in the buffer so an over-long format sends truncated
    * rather than reading past `out`. */
   size_t len = ((size_t)n < sizeof(out)) ? (size_t)n : sizeof(out) - 1;

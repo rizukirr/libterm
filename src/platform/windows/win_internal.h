@@ -20,7 +20,7 @@ WORD lt__win_vk_to_lt_key(WORD vk);
 uint16_t lt__win_bare_modifier_key(const KEY_EVENT_RECORD *k);
 
 /* Map one console KEY_EVENT_RECORD to an lt_event. `cp` is the Unicode
- * codepoint already assembled by the caller (surrogate pairs combined; 0 for
+ * codepoint already assembled by the caller (surrogate pairs combined, 0 for
  * keys with no character). `input_mode` is lt__g.input_mode. Returns 1 if an
  * event was produced, 0 if the record yields nothing (e.g. a key-up in compat
  * mode, a bare modifier in compat mode, or a record with neither a mapped key
@@ -36,8 +36,8 @@ int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
                         SHORT viewport_top, struct lt_event *ev);
 
 /* Map `what` (LT_COLOR_DEFAULT_FG / LT_COLOR_DEFAULT_BG / palette index)
- * against an already-fetched console screen buffer info. Pure — tests drive
- * it with a fabricated CSBI, no console needed. COLORREF is 0x00BBGGRR;
+ * against an already-fetched console screen buffer info. Pure: tests drive
+ * it with a fabricated CSBI, no console needed. COLORREF is 0x00BBGGRR and
  * the result is libterm's 0x00RRGGBB. Indexes above 15 return
  * LT_ERR_UNSUPPORTED_TERM (the console color table has 16 entries). */
 int lt__win_query_color_from_csbi(const CONSOLE_SCREEN_BUFFER_INFOEX *csbi,

@@ -1,11 +1,11 @@
 /*
- * libterm - character display width.
+ * libterm: character display width.
  *
  * Returns the number of terminal columns a Unicode codepoint occupies, after
  * Markus Kuhn's reference wcwidth
  * (https://www.cl.cam.ac.uk/~mgk25/ucs/wcwidth.c, public domain). The
  * combining-mark table is a sorted list of inclusive ranges searched by
- * bisection; everything else is decided by a few wide-range tests.
+ * bisection. Everything else is decided by a few wide-range tests.
  *
  * Width is not locale-dependent here: we always treat the codepoint as its
  * intrinsic East-Asian width (ambiguous-width characters count as 1), which
@@ -19,8 +19,8 @@ struct lt__interval {
 };
 
 /* Sorted, non-overlapping ranges of zero-width (combining/non-spacing and
- * enclosing) characters. Kuhn's table, current enough for libterm's needs;
- * extend here if a needed combining range is missing. */
+ * enclosing) characters. Kuhn's table, current enough for libterm's needs.
+ * Extend here if a needed combining range is missing. */
 static const struct lt__interval lt__zero_width[] = {
     {0x0300, 0x036F},   {0x0483, 0x0489},   {0x0591, 0x05BD},
     {0x05BF, 0x05BF},   {0x05C1, 0x05C2},   {0x05C4, 0x05C5},

@@ -2,10 +2,10 @@
  * src/intrinsics/sve.c
  *
  * AArch64 SVE / SVE2 implementation of the SIMD diff contract.
- * Compiled when LIBTERM_SIMD=sve (auto does NOT pick this — explicit opt-in).
+ * Compiled when LIBTERM_SIMD=sve (auto does NOT pick this, explicit opt-in).
  * Compile flag: -march=armv8-a+sve (GCC/Clang).
  *
- * SVE has scalable vector length (128–2048 bits). Predicate registers are
+ * SVE has scalable vector length (128 to 2048 bits). Predicate registers are
  * first-class: comparisons return predicates, find-first-active is one
  * native instruction (svbrkb_z + svcntp).
  */

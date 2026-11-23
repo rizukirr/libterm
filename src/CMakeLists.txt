@@ -34,15 +34,15 @@ endif()
 # --- SIMD ISA selection ---
 # auto = runtime dispatch: compile every backend the target arch supports and
 # pick at startup from CPU capabilities (dispatch.c). An explicit backend
-# value builds that single TU statically, exactly as before. When auto
-# resolves to a single candidate (e.g. macOS arm64 -> neon), it degrades to
-# the static build — dispatch machinery only exists where there is a choice.
+# value builds that single TU statically. When auto resolves to a single
+# candidate (e.g. macOS arm64 -> neon), it degrades to the static build.
+# Dispatch machinery only exists where there is a choice.
 set(LIBTERM_SIMD "auto" CACHE STRING
     "SIMD ISA: auto (runtime dispatch)|scalar|avx2|avx512|neon|sve|rvv")
 set_property(CACHE LIBTERM_SIMD PROPERTY STRINGS
     auto scalar avx2 avx512 neon sve rvv)
 
-# Per-backend compile flags — single source of truth for both modes.
+# Per-backend compile flags, the single source of truth for both modes.
 function(libterm_simd_flags backend outvar)
     set(flags "")
     if(backend STREQUAL "avx2")
@@ -70,8 +70,8 @@ if(LIBTERM_SIMD STREQUAL "auto")
     include(CheckCCompilerFlag)
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
         if(MSVC)
-            # MSVC lacks __attribute__((constructor)); keep the legacy static
-            # pick (MSVC is not built in CI — see ci.yml).
+            # MSVC lacks __attribute__((constructor)), so keep the static
+            # pick. MSVC is not built in CI (see ci.yml).
             check_c_compiler_flag("/arch:AVX2" LIBTERM_SIMD_AVX2)
             if(LIBTERM_SIMD_AVX2)
                 set(LIBTERM_SIMD_RESOLVED "avx2")
@@ -268,8 +268,8 @@ if(LIBTERM_INSTALL)
     # --- install: compiled libraries + CMake export ------------------------------
     # The package config (cmake/LibtermConfig.cmake.in) includes LibtermTargets.cmake,
     # generated here. EXPORT_NAME makes the installed names match the in-tree
-    # aliases (Libterm::static / Libterm::shared); the umbrella Libterm::libterm is
-    # recreated by the config file (ALIAS targets cannot be exported).
+    # aliases (Libterm::static / Libterm::shared). The config file recreates the
+    # umbrella Libterm::libterm, because ALIAS targets cannot be exported.
     set(LIBTERM_INSTALL_TARGETS "")
     if(TARGET libterm_static)
         set_target_properties(libterm_static PROPERTIES EXPORT_NAME static)

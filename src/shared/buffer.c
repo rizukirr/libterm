@@ -15,7 +15,7 @@ int lt__buffer_resize(int w, int h) {
     return LT_OK;
 
   /* Cast before multiplying: w/h are int (up to ~65535 from ws_col/ws_row), so
-   * w * h in int arithmetic can exceed INT_MAX — signed overflow is UB. */
+   * w * h in int arithmetic can exceed INT_MAX (signed overflow is UB). */
   const size_t n = (size_t)w * (size_t)h;
   if (n == 0 || n > (SIZE_MAX / (2 * sizeof(struct lt_cell))))
     return LT_ERR_MEM;
@@ -62,10 +62,10 @@ int lt__buffer_resize(int w, int h) {
 }
 
 /* Apply a terminal size change end to end: resize the cell buffers, reset
- * the cursor cache, and force the next present to repaint every cell — the
+ * the cursor cache, and force the next present to repaint every cell. The
  * terminal's reflowed content no longer matches the (freshly blanked) front
  * buffer, so a diffing present would skip blank-equal cells and leave stale
- * glyphs on screen (the resize ghost bug; same out-of-band desync rationale
+ * glyphs on screen (the resize ghost bug, same out-of-band desync rationale
  * as lt_invalidate). Fills *ev as the LT_EVENT_RESIZE to surface. Returns
  * LT_ERR_NO_EVENT for a non-positive or unchanged size (callers continue
  * their read loop), a buffer error code on allocation failure, else LT_OK. */

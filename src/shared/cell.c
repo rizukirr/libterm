@@ -43,7 +43,7 @@ int lt_set_cell_ex(int x, int y, const lt_uchar *chs, size_t nch, lt_attr fg,
   if (!lt__g.back || x < 0 || y < 0 || x >= lt__g.width || y >= lt__g.height)
     return LT_ERR_OUT_OF_BOUNDS;
 
-  /* Intern the trailing codepoints; a single-codepoint cluster gets id 0 and
+  /* Intern the trailing codepoints. A single-codepoint cluster gets id 0 and
    * behaves exactly like lt_set_cell. */
   bool ok = true;
   uint32_t id = lt__egc_intern(chs, nch, &ok);
@@ -82,7 +82,7 @@ int lt_extend_cell(int x, int y, lt_uchar ch) {
     for (; n < prev_n && n < sizeof(buf) / sizeof(buf[0]) - 1; n++)
       buf[n] = prev[n];
   } else {
-    buf[n++] = c->ch; /* current cell is a plain codepoint; that is the base */
+    buf[n++] = c->ch; /* current cell is a plain codepoint: that is the base */
   }
 
   if (n >= sizeof(buf) / sizeof(buf[0]))
@@ -101,7 +101,7 @@ int lt_print_ex(int x, int y, lt_attr fg, lt_attr bg, size_t *out_w,
   if (!str)
     return LT_ERR;
 
-  /* The starting cell must be in bounds; cells we walk off the edge are clipped
+  /* The starting cell must be in bounds. Cells we walk off the edge are clipped
    * (skipped) rather than erroring, matching termbox2's tb_print_ex. */
   if (!lt__g.back || x < 0 || y < 0 || x >= lt__g.width || y >= lt__g.height)
     return LT_ERR_OUT_OF_BOUNDS;
@@ -153,14 +153,14 @@ int lt_print_ex(int x, int y, lt_attr fg, lt_attr bg, size_t *out_w,
 
     if (w == 0) {
       /* Zero-width (combining mark): no cell of its own, no column advance. A
-       * full grapheme renderer would merge it into the previous cell; libterm
+       * full grapheme renderer would merge it into the previous cell. libterm
        * has no extend-cell yet, so it is simply not placed. */
       continue;
     }
 
     /* Clip off-buffer cells but keep advancing, so a later '\n' still resets to
      * start_x and trailing lines render. A 2-column character occupies the
-     * starting cell; the second column is left for the renderer (no cell of its
+     * starting cell. The second column is left for the renderer (no cell of its
      * own, matching how termbox2 advances without writing a spacer). */
     (void)lt_set_cell(x, y, cp, fg, bg);
     x += w;

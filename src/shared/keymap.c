@@ -1,5 +1,5 @@
 /*
- * libterm - pure key-sequence decoder.
+ * libterm: pure key-sequence decoder.
  *
  * Interprets bytes already read from the terminal (by the platform input
  * layer) into an lt_event. No globals, no syscalls: the mirror of
@@ -17,7 +17,7 @@ struct lt__key_seq {
 };
 
 /* Fixed, non-parametric escape sequences. Longest entries are fine in any
- * order; the matcher checks full equality and separately tracks prefixes. */
+ * order. The matcher checks full equality and separately tracks prefixes. */
 static const struct lt__key_seq lt__fixed_seqs[] = {
     /* xterm normal cursor / edit */
     {"\x1b[A", LT_KEY_ARROW_UP, 0},
@@ -289,9 +289,9 @@ static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
   return LT__KEY_MATCH;
 }
 
-/* Map a kitty functional key code to an LT_KEY_*; 0 if it is a normal
+/* Map a kitty functional key code to an LT_KEY_*, or 0 if it is a normal
  * codepoint that should be reported via ch. Only the bare-modifier codes and a
- * few are mapped here; functional navigation keys are reported through the
+ * few are mapped here. Functional navigation keys are reported through the
  * legacy tables since terminals also send those forms. */
 static uint16_t lt__km_kitty_functional(int code) {
   switch (code) {
@@ -342,9 +342,9 @@ static uint16_t lt__named_control_key(uint32_t cp) {
 /* kitty CSI-u: ESC [ code[:shifted:base] ; mods[:event] [; text] u.
  * The primary code, the mods low bits, the event-type sub-param, and the first
  * text codepoint are used. The text codepoint (sent under the report-
- * associated-text flag) is the layout-translated character — it carries what
+ * associated-text flag) is the layout-translated character. It carries what
  * the keystroke actually typed (Shift+j -> 'J', Caps Lock included), which the
- * primary code alone loses; it wins over the base code for `ch` so the kitty
+ * primary code alone loses. It wins over the base code for `ch` so the kitty
  * path reports the same character a legacy terminal or the Win32 console
  * would. Returns MATCH/PARTIAL/NOMATCH. Called when seq starts ESC [ <digit>.
  */
@@ -395,7 +395,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
 
   /* A bare-modifier functional code, or a named control codepoint that kitty
    * reports as 13/9/127/27 under report-all-keys, maps to the same LT_KEY_* the
-   * control-byte path produces — so Enter is Enter however it was encoded. */
+   * control-byte path produces, so Enter is Enter however it was encoded. */
   uint16_t fkey = lt__km_kitty_functional(code);
   if (!fkey)
     fkey = lt__named_control_key((uint32_t)code);
@@ -405,7 +405,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
   } else {
     out->key = 0;
     /* Prefer the associated text (layout-translated: Shift+j -> 'J') over the
-     * base codepoint; fall back when the terminal sent none (no text flag
+     * base codepoint. Fall back when the terminal sent none (no text flag
      * negotiated, or a release event, which carries no text). */
     out->ch = (text != 0) ? (lt_uchar)text : (lt_uchar)code;
   }
@@ -461,8 +461,8 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
   if (len == 0)
     return LT__KEY_PARTIAL;
 
-  /* Standalone control byte (never starts an escape sequence; ESC is handled
-   * by the sequence paths below). */
+  /* Standalone control byte. It never starts an escape sequence: ESC is
+   * handled by the sequence paths below. */
   if (len == 1 && seq[0] != 0x1b && (seq[0] < 0x20 || seq[0] == 0x7F)) {
     lt__decode_control_byte(seq[0], input_mode, out);
     *consumed = 1;
@@ -475,7 +475,7 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
 
   /* OSC (ESC ] ... BEL | ESC \): terminal replies, not key input. The only
    * OSC bytes that reach the decoder are color-query replies
-   * (lt_query_color) that landed after the query's deadline — consume them
+   * (lt_query_color) that landed after the query's deadline. Consume them
    * silently instead of shredding them into key events. */
   if (seq[0] == 0x1b && len >= 2 && seq[1] == ']') {
     for (size_t i = 2; i < len; i++) {
@@ -493,10 +493,10 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
         return LT__KEY_NOMATCH; /* bare ESC inside payload: malformed */
       }
     }
-    return LT__KEY_PARTIAL; /* no terminator yet; read more */
+    return LT__KEY_PARTIAL; /* no terminator yet, read more */
   }
 
-  /* SGR mouse starts ESC [ < ; check before the fixed/param tables. */
+  /* SGR mouse starts ESC [ <. Check it before the fixed/param tables. */
   if (seq[0] == 0x1b && len >= 3 && seq[1] == '[' && seq[2] == '<')
     return lt__match_mouse(seq, len, out, consumed);
   if (seq[0] == 0x1b && len == 2 && seq[1] == '[')
@@ -509,7 +509,7 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
   }
 
   /* Parametric CSI: ESC [ <digits...> <final>. A 'u' final is the kitty/CSI-u
-   * key form; ~ / letter finals are the legacy edit/cursor forms. */
+   * key form. The ~ and letter finals are the legacy edit/cursor forms. */
   if (seq[0] == 0x1b && len >= 2 && seq[1] == '[') {
     bool has_digit = false;
     for (size_t i = 2; i < len; i++) {
@@ -523,7 +523,7 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
     }
     if (has_digit) {
       /* Does the sequence end in 'u'? If a final is present and it is 'u', use
-       * the kitty parser; otherwise the legacy param parser. While no final is
+       * the kitty parser, otherwise the legacy param parser. While no final is
        * present yet, both report PARTIAL, so either is fine. */
       unsigned char last = seq[len - 1];
       enum lt__key_match m;
@@ -534,8 +534,8 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
       if (m != LT__KEY_NOMATCH)
         return m;
       /* A CSI is terminated by a final byte (0x40-0x7E). If the last byte isn't
-       * a final yet (a parameter/intermediate byte, < 0x40), more is coming —
-       * wait. Otherwise it is a complete but unrecognized sequence; fall
+       * a final yet (a parameter/intermediate byte, < 0x40), more is coming,
+       * so wait. Otherwise it is a complete but unrecognized sequence. Fall
        * through to NOMATCH so the caller stops waiting immediately. */
       if (last < 0x40)
         return LT__KEY_PARTIAL;

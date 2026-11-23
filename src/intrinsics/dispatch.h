@@ -4,7 +4,7 @@
  * Declarations for runtime-dispatch builds (LIBTERM_SIMD=auto resolving to
  * more than one candidate backend): per-backend renamed symbols, function
  * pointer types, and internal observability. Included by dispatch.c and the
- * SIMD tests only — backend TUs never include this (their renaming happens
+ * SIMD tests only. Backend TUs never include this (their renaming happens
  * via CMake compile definitions).
  */
 #ifndef LIBTERM_INTRINSICS_DISPATCH_H

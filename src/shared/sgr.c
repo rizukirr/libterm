@@ -1,5 +1,5 @@
 /*
- * libterm - shared SGR / run emission.
+ * libterm: shared SGR / run emission.
  *
  * The bytes written here (CSI ... m colour/attribute sequences and the
  * glyph payload of a run) are interpreted by the terminal, not the OS, so
@@ -41,8 +41,8 @@ static void lt__emit_sep(char *p, size_t *pos, bool *wrote_any) {
 
 /* Resolve the final 0-255 SGR palette index for an indexed output mode,
  * matching termbox2 (termbox2.h:3810-3826): OUTPUT_216 maps 1..216 into the
- * 6x6x6 color cube (16..231); OUTPUT_GRAYSCALE maps 1..24 into the gray ramp
- * (232..255); OUTPUT_256 (and anything else) uses the raw low-byte index.
+ * 6x6x6 color cube (16..231), OUTPUT_GRAYSCALE maps 1..24 into the gray ramp
+ * (232..255), and OUTPUT_256 (or anything else) uses the raw low-byte index.
  * Out-of-range values clamp to the top of the range before the offset. The
  * caller handles the default/HI_BLACK cases, so this only runs for real colors.
  */
@@ -102,7 +102,7 @@ int lt__emit_sgr(lt_attr fg, lt_attr bg, lt_attr attrs) {
     mode = LT_OUTPUT_NORMAL;
 
   /* Depends only on mode, so compute once (after the no-change early return).
-   * The per-fg/bg color masks stay inside their branches — those depend on the
+   * The per-fg/bg color masks stay inside their branches. Those depend on the
    * fg/bg values and are wasted work on a span that re-emits only one of them.
    */
   bool indexed = (mode == LT_OUTPUT_256 || mode == LT_OUTPUT_216 ||
@@ -114,7 +114,7 @@ int lt__emit_sgr(lt_attr fg, lt_attr bg, lt_attr attrs) {
 
   bool need_reset = false;
 
-  /* If any attr bit was present and now removed, delta codes are messy;
+  /* If any attr bit was present and now removed, delta codes are messy, so
    * reset then re-apply target style for correctness. */
   if ((lt__g.cur_attrs & ~attrs) != 0)
     need_reset = true;
@@ -176,7 +176,7 @@ int lt__emit_sgr(lt_attr fg, lt_attr bg, lt_attr attrs) {
     }
   }
 
-  /* attrs: after a reset we re-apply every target attr; otherwise only the
+  /* attrs: after a reset we re-apply every target attr, otherwise only the
    * bits newly turned on. Both reduce to attrs_to_emit, so spans with no
    * attribute work (the common case) skip the table walk entirely. */
   static const struct {
@@ -210,9 +210,9 @@ int lt__emit_sgr(lt_attr fg, lt_attr bg, lt_attr attrs) {
 
 /* Emit one cell's glyph bytes: the base codepoint, then any trailing cluster
  * codepoints (combining marks / ZWJ joiners) the terminal composes onto it.
- * Used only for spans that contain a cluster; the cluster-free fast path in
- * lt__render_run stays byte-for-byte as it was. Reserves its own buffer per
- * cell since a cluster's byte length is unbounded by the 4-per-cell estimate.
+ * Used only for spans that contain a cluster. Cluster-free spans take the fast
+ * path in lt__render_run instead. Reserves its own buffer per cell since a
+ * cluster's byte length is unbounded by the 4-per-cell estimate.
  */
 static int lt__render_cluster_cell(const struct lt_cell *c) {
   size_t ncl = 0;

@@ -1,5 +1,5 @@
 /*
- * libterm - grapheme-cluster (EGC) table.
+ * libterm: grapheme-cluster (EGC) table.
  *
  * A cell stores a single codepoint in `ch` plus a cluster id in `_reserved`
  * (0 = none). Multi-codepoint clusters (a base plus combining marks, or a ZWJ
@@ -7,7 +7,7 @@
  * the SIMD diff keeps working on raw bytes.
  *
  * Clusters are interned with content dedup: identical clusters get the same id.
- * That is not just to bound the table — it is required for correctness. The
+ * That is not just to bound the table. It is required for correctness. The
  * present() diff treats back == front (byte-equality, including _reserved) as
  * "unchanged". If the same cluster were given a fresh id each frame it would
  * never byte-match the front buffer and would repaint forever. Dedup makes
@@ -17,7 +17,7 @@
  * not by session history: when the table would otherwise grow, a liveness
  * sweep frees clusters that no cell references and reuses their slots.
  *
- * Sweep correctness — why BOTH buffers are scanned: present() only ever
+ * Sweep correctness (why BOTH buffers are scanned): present() only ever
  * dereferences back's cluster ids, but it byte-compares front's _reserved
  * against back's. If a slot referenced only by front were freed and then reused
  * for a different cluster, a later back cell reusing that id would byte-match
@@ -29,7 +29,7 @@
 #include <string.h>
 
 struct lt__egc_entry {
-  lt_uchar *cps; /* owned: nch codepoints, base first; NULL = free slot */
+  lt_uchar *cps; /* owned: nch codepoints, base first. NULL = free slot */
   size_t nch;
 };
 
@@ -59,7 +59,7 @@ static void lt__egc_sweep(void) {
 
   bool *live = calloc(lt__egc_count, sizeof(bool));
   if (!live)
-    return; /* can't sweep this round; correctness is unaffected, only memory */
+    return; /* can't sweep this round. Correctness is unaffected, only memory */
 
   /* Cast before multiplying: int w * int h can overflow INT_MAX (UB). */
   const size_t n = (size_t)lt__g.width * (size_t)lt__g.height;
@@ -90,7 +90,7 @@ uint32_t lt__egc_intern(const lt_uchar *chs, size_t nch, bool *ok) {
   if (ok)
     *ok = true;
 
-  /* A lone codepoint is not a cluster; the caller stores it in ch directly. */
+  /* A lone codepoint is not a cluster. The caller stores it in ch directly. */
   if (!chs || nch <= 1)
     return 0;
 

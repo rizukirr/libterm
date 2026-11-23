@@ -38,7 +38,7 @@ int lt__plat_init_fd(int ttyfd, int owned) {
     return LT_ERR_INIT_ALREADY;
 
   if (ttyfd < 0 || !isatty(ttyfd)) {
-    /* isatty sets ENOTTY for a non-terminal fd; surface it. For ttyfd < 0
+    /* isatty sets ENOTTY for a non-terminal fd, so surface it. For ttyfd < 0
      * there was no syscall, so report EBADF as the closest cause. */
     lt__g.last_errno = (ttyfd < 0) ? EBADF : errno;
     return LT_ERR_INIT_OPEN;
@@ -78,7 +78,7 @@ int lt__plat_init_fd(int ttyfd, int owned) {
     goto fail_restore;
   }
 
-  /* Cursor hidden by default (termbox2 parity); lt_set_cursor shows it. */
+  /* Cursor hidden by default (termbox2 parity). lt_set_cursor shows it. */
   if (lt__plat_hide_cursor() != LT_OK) {
     rc = LT_ERR_INIT_OPEN;
     goto fail_restore;
@@ -129,8 +129,8 @@ int lt__plat_shutdown(void) {
 
   if (lt__posix_tty_fd >= 0) {
     (void)lt__plat_show_cursor();
-    /* Unconditionally disable mouse reporting; harmless if it was never on,
-     * and prevents the shell inheriting mouse reports after we exit. */
+    /* Unconditionally disable mouse reporting. It is harmless if it was never
+     * on, and prevents the shell inheriting mouse reports after we exit. */
     static const char disable_mouse[] = "\x1b[?1006l\x1b[?1000l";
     (void)lt__plat_write(disable_mouse, sizeof(disable_mouse) - 1);
     static const char leave_alt[] = "\x1b[?1049l";
@@ -178,7 +178,7 @@ int lt__plat_get_size(int *w, int *h) {
 }
 
 /* Flags 0x1 (disambiguate) | 0x2 (event types) | 0x8 (report all keys as
- * escape codes) | 0x10 (report associated text — the layout-translated
+ * escape codes) | 0x10 (report associated text: the layout-translated
  * character, so Shift+j yields 'J' in ch like Windows/legacy paths) = 27.
  * Push on enable, pop on disable. */
 int lt__plat_kitty_enable(void) {
@@ -200,7 +200,7 @@ int lt__plat_kitty_disable(void) {
 /* Monotonic milliseconds for input-side deadlines (color queries). Lives here
  * rather than plat_input.c because that TU is #included by a white-box test
  * after <string.h>, where the feature-test macro CLOCK_MONOTONIC needs would
- * arrive too late; this TU already defines _DEFAULT_SOURCE on line 1. */
+ * arrive too late. This TU already defines _DEFAULT_SOURCE on line 1. */
 long long lt__posix_now_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);

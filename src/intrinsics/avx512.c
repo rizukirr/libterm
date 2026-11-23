@@ -2,7 +2,7 @@
  * src/intrinsics/avx512.c
  *
  * x86_64 AVX-512 implementation of the SIMD diff contract.
- * Compiled when LIBTERM_SIMD=avx512 (auto does NOT pick this — explicit
+ * Compiled when LIBTERM_SIMD=avx512 (auto does NOT pick this, explicit
  * opt-in). Compile flags set per-TU in src/CMakeLists.txt:
  *   - GCC/Clang: -mavx512f -mavx512bw
  *   - MSVC:      /arch:AVX512
@@ -50,7 +50,7 @@ int lt__simd_diff_first_differ_cell(const struct lt_cell *a,
 }
 
 /* AVX-512 first-equal: a 512-bit vector holds 4 cells. cmpeq gives a 64-bit
- * mask; cell c (of the 4) is equal iff its 16 mask bits are all set. Relies on
+ * mask. Cell c (of the 4) is equal iff its 16 mask bits are all set. Relies on
  * the _reserved==0 invariant (16-byte byte-equality == field-equality). */
 int lt__simd_diff_first_equal_cell(const struct lt_cell *a,
                                    const struct lt_cell *b, int count) {
@@ -87,7 +87,7 @@ int lt__simd_diff_first_equal_cell(const struct lt_cell *a,
 }
 
 /* AVX-512 fill: broadcast the 16-byte template into all four 128-bit lanes
- * (= 4 cells) and store 64 bytes per iteration; tail handled scalar. */
+ * (= 4 cells) and store 64 bytes per iteration. The tail is handled scalar. */
 void lt__simd_fill_cells(struct lt_cell *buf, int count, lt_attr fg,
                          lt_attr bg) {
   if (count <= 0)

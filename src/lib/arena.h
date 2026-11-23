@@ -176,7 +176,7 @@ void lt_arena_free(struct lt_arena *arena);
  * checkpoint using lt_arena_restore(), while allocations made before remain
  * intact.
  *
- * Supports nested checkpoints - multiple checkpoints can be saved and
+ * Supports nested checkpoints: multiple checkpoints can be saved and
  * restored independently.
  *
  * @param arena Pointer to arena instance
@@ -420,7 +420,7 @@ struct lt_arena_checkpoint lt_arena_checkpoint(struct lt_arena *arena) {
 
   struct lt_arena_checkpoint cp = {0};
   if (!arena->current) {
-    // Arena not yet allocated - return zero checkpoint (valid for initial
+    // Arena not yet allocated. Return zero checkpoint (valid for initial
     // state)
     return cp;
   }

@@ -3,7 +3,7 @@
  *
  * AArch64 NEON implementation of the SIMD diff contract.
  * Compiled when LIBTERM_SIMD=neon (auto picks this on aarch64).
- * No special compile flag needed — NEON is mandatory in the AArch64 baseline.
+ * No special compile flag needed: NEON is mandatory in the AArch64 baseline.
  *
  * Key wrinkle: NEON has no native movemask. We compress 16 lanes of byte
  * compare results (each 0xFF or 0x00) into a 64-bit integer using the
@@ -43,8 +43,8 @@ int lt__simd_diff_first_differ_cell(const struct lt_cell *a,
     eq = vceqq_u8(va, vb);
     mask = lt__neon_movemask(eq);
     if (mask != 0xFFFFFFFFFFFFFFFFull) {
-      /* each byte became a 4-bit nibble; first differing byte at lane = ctz / 4
-       */
+      /* each byte became a 4-bit nibble, so the first differing byte is at
+       * lane = ctz / 4 */
       uint64_t diff = ~mask;
       size_t lane = (size_t)lt__ctz64(diff) >> 2; /* /4 */
       size_t byte_idx = i + lane;

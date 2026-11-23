@@ -2,13 +2,13 @@
 
 libFuzzer harnesses for libterm's pure parsers (no globals, no I/O):
 
-| Target        | Exercises                                  |
-|---------------|--------------------------------------------|
-| `fuzz_keymap` | `lt__key_decode` — input escape sequences  |
-| `fuzz_colorq` | `lt__color_parse_osc_reply` — OSC replies  |
-| `fuzz_utf8`   | `lt__utf8_decode` — UTF-8 byte sequences   |
+| Target        | Function                      | Exercises                |
+|---------------|-------------------------------|--------------------------|
+| `fuzz_keymap` | `lt__key_decode`              | input escape sequences   |
+| `fuzz_colorq` | `lt__color_parse_osc_reply`   | OSC replies              |
+| `fuzz_utf8`   | `lt__utf8_decode`             | UTF-8 byte sequences     |
 
-These are **clang-only** (`-fsanitize=fuzzer`) and off by default.
+They build with clang only (`-fsanitize=fuzzer`) and are off by default.
 
 ## Build
 
@@ -35,12 +35,10 @@ Explore for new inputs (writes new corpus entries it discovers):
 
 ## Reproducing a crash
 
-On a finding, libFuzzer writes `crash-<sha1>` in the cwd and prints an
-AddressSanitizer/UBSan report. Re-run the single input to reproduce:
+On a finding, libFuzzer writes `crash-<sha1>` in the cwd and prints an AddressSanitizer or UBSan report. Re-run the single input to reproduce:
 
 ```bash
 ./build-fuzz/tests/fuzz/fuzz_keymap crash-<sha1>
 ```
 
-The nightly workflow (`.github/workflows/fuzz-nightly.yml`) uploads any
-`crash-*` file as a build artifact.
+The nightly workflow (`.github/workflows/fuzz-nightly.yml`) uploads any `crash-*` file as a build artifact.

@@ -2,11 +2,11 @@
  * src/intrinsics/rvv.c
  *
  * RISC-V Vector (RVV 1.0) implementation of the SIMD diff contract.
- * Compiled when LIBTERM_SIMD=rvv (auto does NOT pick this — explicit opt-in).
+ * Compiled when LIBTERM_SIMD=rvv (auto does NOT pick this, explicit opt-in).
  * Compile flag: -march=rv64gcv (GCC/Clang).
  *
  * RVV has scalable vector length set per loop via vsetvl. Comparisons
- * return mask registers; vfirst gives the index of the first set bit
+ * return mask registers, and vfirst gives the index of the first set bit
  * directly.
  */
 #include "intrinsics/common.h"
@@ -77,8 +77,8 @@ int lt__simd_diff_first_equal_cell(const struct lt_cell *a,
 }
 
 /* RVV fill: the cell is 4x u32 {ch, fg, bg, _reserved}. Write each field across
- * all cells with a stride-16 store (vsse32) — four vectorized passes cover the
- * whole buffer. vsetvl chunks each pass; no tail handling needed. */
+ * all cells with a stride-16 store (vsse32). Four vectorized passes cover the
+ * whole buffer. vsetvl chunks each pass, so no tail handling is needed. */
 void lt__simd_fill_cells(struct lt_cell *buf, int count, lt_attr fg,
                          lt_attr bg) {
   if (count <= 0)

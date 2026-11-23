@@ -14,5 +14,4 @@ labels: bug
 Minimal steps or code (an `examples/`-style snippet is perfect):
 
 ## Expected vs actual
-Screenshots are very welcome for rendering bugs — they have already caught
-ghosting and cursor bugs here.
+Screenshots are very welcome for rendering bugs. They have already caught ghosting and cursor bugs here.

@@ -1,5 +1,5 @@
 /*
- * libterm - internal shared declarations.
+ * libterm: internal shared declarations.
  * Not installed. Do not expose lt__ (double-underscore) symbols publicly.
  */
 #ifndef LIBTERM_INTERNAL_H
@@ -47,7 +47,7 @@ struct lt__state {
   int output_mode;
   int cur_x;
   int cur_y;
-  /* User cursor (lt_set_cursor / lt_hide_cursor): -1/-1 = hidden — the init
+  /* User cursor (lt_set_cursor / lt_hide_cursor): -1/-1 = hidden, the init
    * default, termbox2 parity. Distinct from cur_x/cur_y above, which cache
    * where the terminal's physical cursor sits after the last emission (the
    * paint cache). When visible, lt_present reparks the physical cursor here
@@ -76,16 +76,17 @@ extern struct lt__state lt__g;
  * is unchanged. Returns LT_ERR for a non-positive dimension, LT_ERR_MEM on
  * allocation failure (or a w*h that would overflow the size computation). */
 int lt__buffer_resize(int w, int h);
-/* Release the cell buffers and their arena and zero the size; safe to call when
+/* Release the cell buffers and their arena and zero the size. Safe to call when
  * nothing is allocated. */
 void lt__buffer_free(void);
 /* Fill `count` cells of `buf` with a blank glyph in fg/bg (dispatches to the
  * SIMD fill backend). */
 void lt__buffer_clear(struct lt_cell *buf, int count, lt_attr fg, lt_attr bg);
 /* Apply a size change: resize buffers, reset the cursor cache, force a full
- * repaint (resize ghosts otherwise — see buffer.c), and fill *ev as
- * LT_EVENT_RESIZE. LT_ERR_NO_EVENT for non-positive/unchanged sizes;
- * LT_ERR_MEM etc. from the buffer resize; LT_OK with *ev filled otherwise. */
+ * repaint (resize ghosts otherwise, see buffer.c), and fill *ev as
+ * LT_EVENT_RESIZE. Returns LT_ERR_NO_EVENT for non-positive/unchanged sizes,
+ * LT_ERR_MEM etc. from the buffer resize, and LT_OK with *ev filled otherwise.
+ */
 int lt__handle_resize(int new_w, int new_h, struct lt_event *ev);
 
 /* ---- utf8 (shared/utf8.c) ---- */
@@ -108,7 +109,7 @@ int lt__wcwidth(lt_uchar ch);
 
 /* ---- grapheme-cluster table (shared/egc.c) ----
  * Interns a cluster (base + trailing codepoints) and returns a nonzero id to
- * store in lt_cell._reserved; identical clusters share one id (content dedup),
+ * store in lt_cell._reserved. Identical clusters share one id (content dedup),
  * which keeps the SIMD byte-equality diff invariant valid. id 0 = no cluster.
  * lt__egc_intern returns 0 on a single-codepoint cluster (caller stores the
  * base in ch directly) or on allocation failure (*ok reports which). */
@@ -121,9 +122,9 @@ const lt_uchar *lt__egc_get(uint32_t id, size_t *nch);
 void lt__egc_reset(void);
 
 /* ---- SGR / run emission (shared/sgr.c) ----
- * Platform-independent VT byte construction; calls lt__plat_reserve/commit
+ * Platform-independent VT byte construction. Calls lt__plat_reserve/commit
  * (platform.h) to reach the per-platform output buffer. */
-int lt__write_uint(char *buf, int v); /* int -> decimal ASCII; returns digits */
+int lt__write_uint(char *buf, int v); /* int -> decimal ASCII, returns digits */
 /* Emit a CSI ... m sequence to move the terminal's SGR state to fg/bg/attrs,
  * diffing against the cached cur_fg/cur_bg/cur_attrs so an unchanged style
  * emits nothing. Negative attr deltas force a reset-then-reapply. Returns
@@ -140,8 +141,8 @@ int lt__render_run(const struct lt_cell *cells, int count);
  * bitmask (the COMPAT bit changes control-byte and modifier semantics). */
 enum lt__key_match {
   LT__KEY_NOMATCH = 0, /* not a recognized sequence */
-  LT__KEY_PARTIAL = 1, /* valid prefix of a known sequence; read more */
-  LT__KEY_MATCH = 2,   /* out filled; *consumed = bytes used */
+  LT__KEY_PARTIAL = 1, /* valid prefix of a known sequence, read more */
+  LT__KEY_MATCH = 2,   /* out filled, *consumed = bytes used */
   LT__KEY_DISCARD = 3  /* *consumed bytes recognized but yield no event
                           (e.g. a stray OSC color-query reply) */
 };
@@ -151,13 +152,13 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
                                   size_t *consumed);
 
 /* ---- color-query reply parsing (shared/colorq.c) ----
- * Parse an OSC color-reply payload — the bytes between "ESC ]" and the BEL/ST
+ * Parse an OSC color-reply payload, the bytes between "ESC ]" and the BEL/ST
  * terminator: "10;rgb:...", "11;rgb:...", or "4;<idx>;rgb:...". The URxvt
  * "rgba:" form (R/G/B/A, alpha last) is also accepted, with alpha ignored.
  * Channels are 1-4 hex digits per the X11 XParseColor forms, scaled to 8 bits
  * with rounding. Returns LT_OK and fills *rgb (0x00RRGGBB) only if the reply
  * matches `what` (LT_COLOR_DEFAULT_FG / LT_COLOR_DEFAULT_BG / palette index
- * 0..255) and parses cleanly; LT_ERR otherwise. */
+ * 0..255) and parses cleanly, LT_ERR otherwise. */
 int lt__color_parse_osc_reply(const char *payload, size_t len, int what,
                               uint32_t *rgb);
 

@@ -1,5 +1,5 @@
 /*
- * libterm - color querying (shared half).
+ * libterm: color querying (shared half).
  *
  * The OSC reply parser plus, from Task 4 on, the public lt_query_color /
  * lt_is_dark_background entry points. The platform mechanism (POSIX OSC
@@ -21,7 +21,7 @@ static int lt__hexval(char c) {
   return -1;
 }
 
-/* Parse one rgb: channel of 1-4 hex digits starting at *i; advance *i past
+/* Parse one rgb: channel of 1-4 hex digits starting at *i and advance *i past
  * them. Scale to 8 bits with rounding: out = round(v * 255 / (16^n - 1)),
  * so doubled-byte 16-bit forms ("1c1c") map exactly to their byte ("1c").
  * Returns LT_OK, or LT_ERR if no hex digit is present. */

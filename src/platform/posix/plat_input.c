@@ -13,8 +13,8 @@
 
 /* Inter-byte grace period while assembling a multi-byte input sequence (escape
  * sequence or UTF-8 character). A terminal can deliver the bytes fragmented
- * (SSH, a loaded host, a slow pipe); a zero timeout would see an empty fd
- * between fragments and truncate the sequence — misreporting an arrow key as a
+ * (SSH, a loaded host, a slow pipe). A zero timeout would see an empty fd
+ * between fragments and truncate the sequence, misreporting an arrow key as a
  * bare ESC, or a multi-byte character as U+FFFD. This is also the standard
  * "lone ESC vs. start of a sequence" disambiguation window: a real Escape
  * keypress costs at most this much latency before it resolves. */
@@ -29,8 +29,8 @@
 
 /* Saturating decimal accumulation for escape-sequence numeric fields. Inputs
  * arrive from the terminal (untrusted), so a long run of digits must not
- * overflow the int accumulator — signed overflow is undefined behavior. We cap
- * well below INT_MAX; any value past this is already meaningless for a key
+ * overflow the int accumulator (signed overflow is undefined behavior). We cap
+ * well below INT_MAX. Any value past this is already meaningless for a key
  * code, coordinate, or modifier field, so saturating is correct, not just safe.
  * (The SGR mouse parser open-codes the same guard.) */
 #define LT__CSI_NUM_CAP 1000000
@@ -60,10 +60,10 @@ static void lt__posix_pending_push(const unsigned char *bytes, size_t n) {
 
 /* Raw bytes captured off the tty while a color query (lt__plat_query_color)
  * was waiting for its reply, re-consumed as the byte source AHEAD of the fd
- * by the readers below — so an escape sequence typed during the query window
+ * by the readers below, so an escape sequence typed during the query window
  * re-assembles into its real event. Distinct from lt__posix_pending above,
  * which replays bytes as standalone EVENTS (the LT_INPUT_ESC two-event
- * model); routing those through the decoder would re-fold Alt combos. */
+ * model). Routing those through the decoder would re-fold Alt combos. */
 #define LT__PUSHBACK_CAP 64
 static unsigned char lt__posix_pushback[LT__PUSHBACK_CAP];
 static size_t lt__posix_pushback_head = 0; /* read position */
@@ -108,7 +108,7 @@ static size_t lt__posix_read_utf8_tail(unsigned char *buf, size_t have,
       buf[len++] = pb;
       continue;
     }
-    /* A multi-byte UTF-8 character can arrive fragmented; a short timeout
+    /* A multi-byte UTF-8 character can arrive fragmented. A short timeout
      * truncates it into a spurious U+FFFD. See LT__UTF8_TAIL_TIMEOUT_MS,
      * deliberately longer than the escape window. */
     tv.tv_sec = 0;
@@ -146,7 +146,7 @@ static size_t lt__posix_read_utf8_tail(unsigned char *buf, size_t have,
 }
 
 /* Read one more byte within the inter-byte grace period. Returns true and sets
- * *out on success; false on timeout/EOF/error. Uses the escape window; the
+ * *out on success, false on timeout/EOF/error. Uses the escape window. The
  * UTF-8 tail reader has its own, longer one. */
 static bool lt__posix_read_one_grace(unsigned char *out) {
   if (lt__posix_pushback_pop(out))
@@ -377,14 +377,14 @@ static bool lt__posix_pending_pop(struct lt_event *ev) {
   return true;
 }
 
-/* Handle an ESC-prefixed sequence that no recognized-key branch claimed — i.e.
+/* Handle an ESC-prefixed sequence that no recognized-key branch claimed, i.e.
  * Alt+<key>, which a legacy terminal encodes as ESC then the key byte(s).
  * (On a kitty-capable terminal Alt arrives as a CSI-u modifier and never
  * reaches here.) Behavior:
  *   fold  -> one event, the key with LT_MOD_ALT set. Used in the modern model
  *            (default) and in compat mode with LT_INPUT_ALT.
- *   split -> emit LT_KEY_ESC now; replay the trailing byte(s) as the next
- *            event(s). termbox2's two-event default, used in compat mode
+ *   split -> emit LT_KEY_ESC now, then replay the trailing byte(s) as the
+ *            next event(s). termbox2's two-event default, used in compat mode
  *            without LT_INPUT_ALT (LT_INPUT_ESC). */
 static int lt__posix_handle_alt_combo(const unsigned char *seq, size_t seq_len,
                                       struct lt_event *ev) {
@@ -411,7 +411,7 @@ static int lt__posix_handle_alt_combo(const unsigned char *seq, size_t seq_len,
 /* Parse an SGR (1006) mouse report: ESC [ < Cb ; Cx ; Cy (M|m), where Cb is the
  * button code and Cx/Cy are 1-based column/row. Fills ev (type LT_EVENT_MOUSE,
  * key = LT_KEY_MOUSE_*, x/y 0-based, mod from the Cb modifier bits) and returns
- * true on a well-formed report; returns false (leaving ev untouched) otherwise,
+ * true on a well-formed report. Returns false (leaving ev untouched) otherwise,
  * so the caller can fall through to the key paths. Mirrors termbox2's TYPE_1006
  * branch (termbox2.h:3690-3755). */
 static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
@@ -451,8 +451,8 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
 
   int cb = num[0];
 
-  /* Low two bits select the button; bit 6 (64) promotes 0/1 to wheel up/down.
-   */
+  /* Low two bits select the button. Bit 6 (64) promotes 0/1 to wheel
+   * up/down. */
   switch (cb & 3) {
   case 0:
     ev->key = (cb & 64) ? LT_KEY_MOUSE_WHEEL_UP : LT_KEY_MOUSE_LEFT;
@@ -472,7 +472,7 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
   if (final == 'm')
     ev->key = LT_KEY_MOUSE_RELEASE;
 
-  /* Modifier bits: shift=4, alt=8, ctrl=16; motion=32 (drag). */
+  /* Modifier bits: shift=4, alt=8, ctrl=16, motion=32 (drag). */
   ev->mod = 0;
   if (cb & 4)
     ev->mod |= LT_MOD_SHIFT;
@@ -483,7 +483,7 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
   if (cb & 32)
     ev->mod |= LT_MOD_MOTION;
 
-  /* Reports are 1-based; clamp to 0 so a stray 0 coordinate can't go negative.
+  /* Reports are 1-based. Clamp to 0 so a stray 0 coordinate can't go negative.
    */
   ev->x = num[1] > 0 ? num[1] - 1 : 0;
   ev->y = num[2] > 0 ? num[2] - 1 : 0;
@@ -493,10 +493,10 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
 
 /* Parse a CSI-u key report: ESC [ number ; modifiers u, the modern
  * (fixterms / kitty / recent xterm) unambiguous key encoding. `number` is the
- * key's Unicode codepoint; `modifiers` is 1 + a bitmask (shift=1, alt=2,
+ * key's Unicode codepoint. `modifiers` is 1 + a bitmask (shift=1, alt=2,
  * ctrl=4, plus higher bits we have no LT_MOD_* for). On a well-formed report
- * this fills ev (ch = codepoint, mod from the low bits) and returns true;
- * otherwise returns false so the caller can try the other key paths.
+ * this fills ev (ch = codepoint, mod from the low bits) and returns true.
+ * Otherwise it returns false so the caller can try the other key paths.
  * Reference: external/kitty/docs/keyboard-protocol.rst (CSI format + modifier
  * table, "1 + actual modifiers"). */
 static bool lt__posix_parse_csi_u(const unsigned char *seq, size_t seq_len,
@@ -528,8 +528,8 @@ static bool lt__posix_parse_csi_u(const unsigned char *seq, size_t seq_len,
   if (!seen_code)
     return false;
 
-  /* modifiers field is 1 + bitmask; absent means 1 (no modifiers). Decode the
-   * low three bits we model; ignore super/hyper/meta/locks. */
+  /* modifiers field is 1 + bitmask, and absent means 1 (no modifiers). Decode
+   * the low three bits we model and ignore super/hyper/meta/locks. */
   ev->mod = 0;
   if (mod_field > 0) {
     int bits = mod_field - 1;
@@ -796,7 +796,7 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
     return LT_ERR_POLL;
 
   /* Emit the query: OSC 10/11 for the defaults, OSC 4;<idx> for the palette.
-   * BEL-terminated; replies may use BEL or ST and we accept both. */
+   * BEL-terminated. Replies may use BEL or ST and we accept both. */
   char q[24];
   int qlen;
   if (what == LT_COLOR_DEFAULT_FG) {

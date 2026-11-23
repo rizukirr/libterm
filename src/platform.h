@@ -1,9 +1,9 @@
 /*
- * libterm - platform abstraction interface.
+ * libterm: platform abstraction interface.
  *
  * Shared code in src/shared/ calls these functions. Each platform
  * directory (src/platform/posix, src/platform/windows) provides its
- * own implementation. Shared code MUST NOT use #ifdef _WIN32 — add
+ * own implementation. Shared code MUST NOT use #ifdef _WIN32. Add
  * a new lt__plat_ function here instead.
  */
 #ifndef LIBTERM_PLATFORM_H
@@ -14,14 +14,14 @@
 
 /* ---- lifecycle ---- */
 /* Initialize the platform layer against the controlling terminal (POSIX opens
- * "/dev/tty"; the platform owns and closes that fd). Equivalent to
+ * "/dev/tty", and the platform owns and closes that fd). Equivalent to
  * lt__plat_init_file with the platform's default terminal path. */
 int lt__plat_init(void);
 /* Initialize the platform layer against an already-open tty fd. `owned`
- * non-zero means the platform closes the fd on shutdown; zero means the caller
+ * non-zero means the platform closes the fd on shutdown, zero means the caller
  * retains ownership. */
 int lt__plat_init_fd(int ttyfd, int owned);
-/* Open `path` as a tty and initialize against it; the platform owns and closes
+/* Open `path` as a tty and initialize against it. The platform owns and closes
  * the fd. Returns LT_ERR_INIT_OPEN if it can't be opened. */
 int lt__plat_init_file(const char *path);
 /* Tear down the platform layer: leave the alternate screen, restore the
@@ -36,7 +36,7 @@ int lt__plat_shutdown(void);
 int lt__plat_get_size(int *w, int *h);
 
 /* ---- output ---- */
-/* Append `len` bytes to the output buffer (flushing first if they don't fit; a
+/* Append `len` bytes to the output buffer, flushing first if they don't fit (a
  * payload larger than the whole buffer is written directly). Returns LT_OK or a
  * write error. */
 int lt__plat_write(const char *buf, size_t len);
@@ -53,7 +53,7 @@ int lt__plat_move_cursor(int x, int y);
  * write error. */
 int lt__plat_hide_cursor(void);
 int lt__plat_show_cursor(void);
-/* Buffer one cell's glyph bytes (UTF-8, a space for an empty cell); x/y are
+/* Buffer one cell's glyph bytes (UTF-8, a space for an empty cell). x/y are
  * unused (the caller positions the cursor). Returns LT_OK or a write error. */
 int lt__plat_render_cell(int x, int y, const struct lt_cell *cell);
 
@@ -78,7 +78,7 @@ int lt__plat_kitty_enable(void);
 int lt__plat_kitty_disable(void);
 
 /* Enable (non-zero) or disable (zero) mouse-event reporting to match
- * LT_INPUT_MOUSE. POSIX emits the SGR (1000/1006) tracking handshake; Windows
+ * LT_INPUT_MOUSE. POSIX emits the SGR (1000/1006) tracking handshake, Windows
  * toggles ENABLE_MOUSE_INPUT on the console input handle. Best-effort: returns
  * LT_OK even if the underlying toggle is a no-op. */
 int lt__plat_set_mouse(int enable);
@@ -89,11 +89,11 @@ int lt__plat_get_fds(int *ttyfd, int *resizefd);
 
 /* ---- color query ---- */
 /* Resolve `what` (LT_COLOR_DEFAULT_FG / LT_COLOR_DEFAULT_BG / palette index
- * 0..255; already validated by the shared caller) to a packed 0x00RRGGBB in
+ * 0..255, already validated by the shared caller) to a packed 0x00RRGGBB in
  * *rgb. POSIX: emits the OSC query and reads the terminal's reply off the
- * tty, waiting at most timeout_ms; non-reply bytes are preserved for the
+ * tty, waiting at most timeout_ms. Non-reply bytes are preserved for the
  * next lt__plat_read_event. Windows: immediate, from the console color
- * table; timeout_ms is ignored; palette indexes above 15 return
+ * table. timeout_ms is ignored and palette indexes above 15 return
  * LT_ERR_UNSUPPORTED_TERM. Returns LT_OK, LT_ERR_NO_EVENT if no usable reply
  * arrived in time, or a write/read error code. */
 int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms);

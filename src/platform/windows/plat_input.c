@@ -108,7 +108,7 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
 
     if (lt__win_key_event(&kev, cp, lt__g.input_mode, ev))
       return LT_OK;
-    /* Record produced no event (e.g. a key-up in compat mode); keep waiting. */
+    /* Record produced no event (e.g. a key-up in compat mode). Keep waiting. */
   }
 
   return LT_ERR_NO_EVENT;

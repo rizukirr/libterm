@@ -2,16 +2,16 @@
  * src/intrinsics/dispatch.c
  *
  * Runtime SIMD backend selection. Compiled only when LIBTERM_SIMD=auto
- * resolves to more than one candidate backend; each backend TU is then built
+ * resolves to more than one candidate backend. Each backend TU is then built
  * with its lt__simd_* symbols renamed to lt__simd_*_<backend> (CMake compile
  * definitions), and this TU owns the canonical names as forwarders through
  * function pointers. The pointers start at the architecture baseline
- * (always compiled), so they are valid even before the constructor runs;
- * the constructor only ever upgrades. Alongside common.h, this is the one
+ * (always compiled), so they are valid even before the constructor runs.
+ * The constructor only ever upgrades. Alongside common.h, this is the one
  * intrinsics file allowed per-OS/arch conditionals.
  */
 #include "dispatch.h"
-#include "diff.h" /* canonical prototypes — keeps the forwarders honest */
+#include "diff.h" /* canonical prototypes, keeps the forwarders honest */
 
 #include <string.h>
 
@@ -22,7 +22,7 @@
 #endif
 #endif
 
-/* Baseline per architecture: NEON is part of the ARMv8 baseline; everything
+/* Baseline per architecture: NEON is part of the ARMv8 baseline. Everything
  * else falls back to plain C. CMake guarantees the baseline backend is in
  * every dispatch build's backend list. */
 #if defined(__aarch64__)

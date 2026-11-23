@@ -80,7 +80,7 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
   bool compat = (input_mode & LT_INPUT_COMPAT) != 0;
   bool down = k->bKeyDown != 0;
 
-  /* Key-up: only the modern model reports a RELEASE; compat drops it (legacy
+  /* Key-up: only the modern model reports a RELEASE. Compat drops it (legacy
    * terminals cannot report releases). */
   if (!down && compat)
     return 0;
@@ -135,7 +135,7 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
   /* Ctrl+letter, modern model: the console keeps the letter virtual-key
    * (VK_I is distinct from VK_TAB) even though uChar collapsed to a control
    * byte, so report it disambiguated as ch=lowercase + the held modifiers,
-   * matching POSIX+kitty - instead of the ambiguous control byte (Ctrl+I vs
+   * matching POSIX+kitty, instead of the ambiguous control byte (Ctrl+I vs
    * Tab, Ctrl+M vs Enter). Gated on cp being the Ctrl+letter control char
    * (0x01-0x1A) AND a letter VK, which is AltGr-safe: AltGr+letter yields a
    * printable char, not a control byte, so it never reaches here. The real
@@ -187,7 +187,7 @@ int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
                         SHORT viewport_top, struct lt_event *ev) {
   DWORD flags = m->dwEventFlags;
 
-  /* libterm has no horizontal-wheel key; drop those records. */
+  /* libterm has no horizontal-wheel key, so drop those records. */
   if (flags & MOUSE_HWHEELED)
     return 0;
 

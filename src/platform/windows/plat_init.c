@@ -66,7 +66,7 @@ int lt__plat_init(void) {
     return LT_ERR_INIT_OPEN;
   }
 
-  /* Cursor hidden by default (termbox2 parity); lt_set_cursor shows it. */
+  /* Cursor hidden by default (termbox2 parity). lt_set_cursor shows it. */
   rc = lt__plat_hide_cursor();
   if (rc != LT_OK) {
     (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
@@ -137,7 +137,7 @@ int lt__plat_get_size(int *w, int *h) {
   return LT_OK;
 }
 
-/* Windows console input is not escape-sequence-negotiated; modern key
+/* Windows console input is not escape-sequence-negotiated, and modern key
  * semantics on Windows are out of scope. Hooks exist so shared code links. */
 int lt__plat_kitty_enable(void) { return LT_OK; }
 int lt__plat_kitty_disable(void) { return LT_OK; }
