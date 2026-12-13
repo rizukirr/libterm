@@ -7,6 +7,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 ### Changed
 - Docs and source comments follow a plainer style: no dashes or semicolons used as punctuation, no bold-label lists, one line per paragraph in markdown. The roadmap marks not-applicable rows `[-]`.
 
+### Fixed
+- POSIX input folded only the lead byte of Alt plus a non-ASCII character into the Alt event on terminals without the kitty protocol (`ESC C3 A4` is Alt-Ä). The continuation bytes arrived as `U+FFFD` or as stray keys. The whole UTF-8 character is now assembled, from the sequence or with the UTF-8 tail timeout, and reported once with `LT_MOD_ALT`.
+
 ## [0.1.3] - 2026-11-09
 
 Bug-fix release for POSIX input. No API or ABI change from 0.1.2. `lt_version()` returns `"0.1.3"`.
