@@ -29,6 +29,14 @@ struct lt__render_stats {
 #endif
 
 /* ---- fg/bg bit layout (see LT_* macros in libterm.h) ---- */
+/* Wide characters: the second cell of a 2-column character carries this
+ * sentinel in `ch`. lt_set_cell() and lt_set_cell_ex() write it when a wide
+ * code point is placed and clear a stale head or tail when either half is
+ * overwritten. A caller that passes the value gets U+FFFD. The renderer emits
+ * nothing for it and never starts or ends a diff run between a head and its
+ * tail, so the terminal cursor and the cached cursor (cur_x) stay in step. */
+#define LT__WIDE_TAIL 0xFFFFFFFFu
+
 #define LT__COLOR_MASK 0x00FFFFFFu /* bits 0-23: color value */
 #define LT__ATTR_MASK 0x7F000000u  /* bits 24-30: the 7 attribute bits */
 
@@ -37,6 +45,10 @@ struct lt__render_stats {
 struct lt__state {
   bool initialized;
   bool *dirty_rows;
+  /* The back buffer may hold a wide character, and so LT__WIDE_TAIL cells. Set
+   * when one is placed, cleared with the buffer. While it is false, narrow
+   * writes skip the head/tail repair. */
+  bool any_wide;
   bool force_repaint; /* lt_invalidate: next present repaints every cell */
   bool kitty_active; /* kitty keyboard protocol was negotiated (push emitted) */
   int last_errno; /* errno captured at the last failing syscall (lt_last_errno)

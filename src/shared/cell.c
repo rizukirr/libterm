@@ -2,20 +2,117 @@
 #include <stdarg.h>
 #include <stdio.h>
 
+/* Lowest code point lt__wcwidth reports as wide. Checked first so narrow text
+ * skips the width lookup. LT__WIDE_TAIL is above it too. */
+#define LT__WIDE_MIN 0x1100u
+
+/* Keep head/tail pairs of wide characters consistent (LT__WIDE_TAIL) around a
+ * write to cell c at column x. Call it before storing the new content. `wide`
+ * says whether that content takes two columns. A head that loses its tail and
+ * a tail that loses its head become spaces and keep their colors. */
+static void lt__cell_pair_fix(struct lt_cell *c, int x, bool wide, lt_attr fg,
+                              lt_attr bg) {
+  const int room = lt__g.width - x - 1; /* cells to the right of x */
+
+  if (c->ch == LT__WIDE_TAIL && x > 0) {
+    c[-1].ch = (lt_uchar)' ';
+    c[-1]._reserved = 0;
+  }
+
+  if (room < 1)
+    return;
+
+  if (!wide) {
+    if (c[1].ch == LT__WIDE_TAIL) {
+      c[1].ch = (lt_uchar)' ';
+      c[1]._reserved = 0;
+    }
+    return;
+  }
+
+  /* The new tail may land on the head of the next wide character. */
+  if (c[1].ch != LT__WIDE_TAIL && room >= 2 && c[2].ch == LT__WIDE_TAIL) {
+    c[2].ch = (lt_uchar)' ';
+    c[2]._reserved = 0;
+  }
+  c[1].ch = LT__WIDE_TAIL;
+  c[1].fg = fg;
+  c[1].bg = bg;
+  c[1]._reserved = 0;
+  lt__g.any_wide = true;
+}
+
+/* Bounds-check (x, y) and mark its row dirty. Returns the back-buffer cell, or
+ * NULL when it is out of bounds. */
+static inline struct lt_cell *lt__cell_at(int x, int y) {
+  if (!lt__g.back || x < 0 || y < 0 || x >= lt__g.width || y >= lt__g.height)
+    return NULL;
+
+  lt__g.dirty_rows[y] = true;
+  return &lt__g.back[(size_t)(y * lt__g.width + x)];
+}
+
+/* Store one cell whose width the caller already knows. `id` is the cluster
+ * id for _reserved, 0 for a plain code point. The caller has checked
+ * lt__g.initialized. While the back buffer holds no wide character
+ * (lt__g.any_wide), a narrow write has no pair to repair and skips that work.
+ */
+static int lt__put_cell(int x, int y, lt_uchar ch, lt_attr fg, lt_attr bg,
+                        uint32_t id, bool wide) {
+  struct lt_cell *c = lt__cell_at(x, y);
+  if (!c)
+    return LT_ERR_OUT_OF_BOUNDS;
+
+  if (wide || lt__g.any_wide)
+    lt__cell_pair_fix(c, x, wide, fg, bg);
+
+  c->ch = ch;
+  c->fg = fg;
+  c->bg = bg;
+  c->_reserved = id;
+
+  return LT_OK;
+}
+
+/* Width class of a code point from a caller. The tail sentinel is internal,
+ * so a caller that passes it gets U+FFFD. */
+static bool lt__user_ch_is_wide(lt_uchar *ch) {
+  if (*ch < LT__WIDE_MIN)
+    return false;
+  if (*ch == LT__WIDE_TAIL)
+    *ch = 0xFFFD;
+  return lt__wcwidth(*ch) == 2;
+}
+
+/* lt_set_cell for a code point that may be wide, or while a wide character is
+ * on screen. Kept out of line so lt_set_cell stays a leaf function for the
+ * common narrow write: inlined, its call to lt__wcwidth makes every
+ * lt_set_cell save and restore registers. */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static int lt__set_cell_slow(int x, int y, lt_uchar ch, lt_attr fg,
+                             lt_attr bg) {
+  const bool wide = lt__user_ch_is_wide(&ch);
+  return lt__put_cell(x, y, ch, fg, bg, 0, wide);
+}
+
 int lt_set_cell(int x, int y, lt_uchar ch, lt_attr fg, lt_attr bg) {
   if (!lt__g.initialized)
     return LT_ERR_NOT_INIT;
 
-  if (!lt__g.back || x < 0 || y < 0 || x >= lt__g.width || y >= lt__g.height)
+  if (ch >= LT__WIDE_MIN || lt__g.any_wide)
+    return lt__set_cell_slow(x, y, ch, fg, bg);
+
+  /* Narrow code point and no wide character on screen: a plain store. */
+  struct lt_cell *c = lt__cell_at(x, y);
+  if (!c)
     return LT_ERR_OUT_OF_BOUNDS;
 
-  lt__g.dirty_rows[y] = true;
-
-  const size_t idx = (size_t)(y * lt__g.width + x);
-  lt__g.back[idx].ch = ch;
-  lt__g.back[idx].fg = fg;
-  lt__g.back[idx].bg = bg;
-  lt__g.back[idx]._reserved = 0;
+  c->ch = ch;
+  c->fg = fg;
+  c->bg = bg;
+  c->_reserved = 0;
 
   return LT_OK;
 }
@@ -50,15 +147,10 @@ int lt_set_cell_ex(int x, int y, const lt_uchar *chs, size_t nch, lt_attr fg,
   if (!ok)
     return LT_ERR_MEM;
 
-  lt__g.dirty_rows[y] = true;
-
-  const size_t idx = (size_t)(y * lt__g.width + x);
-  lt__g.back[idx].ch = chs[0]; /* base codepoint stays in ch */
-  lt__g.back[idx].fg = fg;
-  lt__g.back[idx].bg = bg;
-  lt__g.back[idx]._reserved = id;
-
-  return LT_OK;
+  /* The base codepoint stays in ch and decides the width. */
+  lt_uchar base = chs[0];
+  const bool wide = lt__user_ch_is_wide(&base);
+  return lt__put_cell(x, y, base, fg, bg, id, wide);
 }
 
 int lt_extend_cell(int x, int y, lt_uchar ch) {
@@ -159,10 +251,10 @@ int lt_print_ex(int x, int y, lt_attr fg, lt_attr bg, size_t *out_w,
     }
 
     /* Clip off-buffer cells but keep advancing, so a later '\n' still resets to
-     * start_x and trailing lines render. A 2-column character occupies the
-     * starting cell. The second column is left for the renderer (no cell of its
-     * own, matching how termbox2 advances without writing a spacer). */
-    (void)lt_set_cell(x, y, cp, fg, bg);
+     * start_x and trailing lines render. For a 2-column character the second
+     * cell becomes its tail (LT__WIDE_TAIL). The width is known here, so the
+     * cell is stored without a second lookup. */
+    (void)lt__put_cell(x, y, cp, fg, bg, 0, w == 2);
     x += w;
     line_w += (size_t)w;
   }

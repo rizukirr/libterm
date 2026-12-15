@@ -48,6 +48,7 @@ int lt__buffer_resize(int w, int h) {
     lt__g.height = h;
 
   lt__buffer_clear(lt__g.back, (int)n, lt__g.clear_fg, lt__g.clear_bg);
+  lt__g.any_wide = false;
   lt__buffer_clear(lt__g.front, (int)n, lt__g.clear_fg, lt__g.clear_bg);
 
   lt__g.dirty_rows = lt_arena_alloc(lt__g.arena, (size_t)h * sizeof(bool),

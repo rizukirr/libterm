@@ -32,6 +32,7 @@ int lt_clear(void) {
 
   const size_t count = (size_t)lt__g.width * (size_t)lt__g.height;
   lt__buffer_clear(lt__g.back, (int)count, lt__g.clear_fg, lt__g.clear_bg);
+  lt__g.any_wide = false;
 
   for (int y = 0; y < lt__g.height; y++)
     lt__g.dirty_rows[y] = true;
@@ -116,6 +117,13 @@ int lt_present(void) {
 
       idx = (size_t)(y * lt__g.width + x);
 
+      /* A run must not begin on the tail of a wide character. Re-emit
+       * the head so the glyph is complete. */
+      if (lt__g.back[idx].ch == LT__WIDE_TAIL && x > 0) {
+        x--;
+        idx--;
+      }
+
       if (force) {
         run_len = lt__g.width - x; /* rest of the row in one block */
       } else {
@@ -124,6 +132,11 @@ int lt_present(void) {
             &lt__g.back[idx + 1], &lt__g.front[idx + 1], lt__g.width - x - 1);
         run_len = 1 + rest;
       }
+      /* It must not end between a head and its tail either: the head alone
+       * advances the terminal by two columns, the cached cursor by one. */
+      if (x + run_len < lt__g.width &&
+          lt__g.back[idx + (size_t)run_len].ch == LT__WIDE_TAIL)
+        run_len++;
       run_end = x + run_len;
 #if LT_RENDER_STATS
       lt__g.stats.diff_runs++;
