@@ -226,6 +226,68 @@ int main(void) {
     expect_row(want, 5);
   }
 
+  /* Frame 5: a wide character whose tail lands on the head of another wide
+   * character. That one loses its head, so its own tail must become a space.
+   * A leftover tail emits nothing while the cached cursor counts it, and the
+   * 'Q' behind it lands one column to the left. */
+  assert(lt_clear() == LT_OK);
+  assert(lt_print(1, 0, LT_DEFAULT, LT_DEFAULT, "\xe6\x97\xa5Z") == LT_OK);
+  assert(lt_present() == LT_OK);
+  drain();
+  term_feed(cap, caplen);
+  assert(lt_print(0, 0, LT_DEFAULT, LT_DEFAULT, "\xe6\x9c\xac") == LT_OK);
+  assert(lt_set_cell(3, 0, 'Q', LT_DEFAULT, LT_DEFAULT) == LT_OK);
+  assert(lt_present() == LT_OK);
+  drain();
+  term_feed(cap, caplen);
+  {
+    const uint32_t want[] = {0x672C, 0xFFFFFFFFu, ' ', 'Q'};
+    expect_row(want, 4);
+  }
+
+  /* Frame 6: the sentinel value is internal. A caller that passes it (it is
+   * WEOF on Linux) gets U+FFFD, not a cell that emits nothing. */
+  assert(lt_clear() == LT_OK);
+  assert(lt_set_cell(0, 0, 0xFFFFFFFFu, LT_DEFAULT, LT_DEFAULT) == LT_OK);
+  assert(lt_set_cell(1, 0, 'A', LT_DEFAULT, LT_DEFAULT) == LT_OK);
+  assert(lt_present() == LT_OK);
+  drain();
+  term_feed(cap, caplen);
+  {
+    const uint32_t want[] = {0xFFFD, 'A'};
+    expect_row(want, 2);
+  }
+
+  /* Frame 7: a cluster with a wide base (emoji plus variation selector) set
+   * through lt_set_cell_ex takes two columns like any wide character. */
+  assert(lt_clear() == LT_OK);
+  assert(lt_print(0, 0, LT_DEFAULT, LT_DEFAULT, "abcd") == LT_OK);
+  assert(lt_present() == LT_OK);
+  drain();
+  term_feed(cap, caplen);
+  assert(lt_clear() == LT_OK);
+  {
+    const lt_uchar emoji[] = {0x1F600, 0xFE0F};
+    assert(lt_set_cell_ex(0, 0, emoji, 2, LT_DEFAULT, LT_DEFAULT) == LT_OK);
+  }
+  assert(lt_print(2, 0, LT_DEFAULT, LT_DEFAULT, "cd") == LT_OK);
+  assert(lt_present() == LT_OK);
+  drain();
+  term_feed(cap, caplen);
+  {
+    const uint32_t want[] = {0x1F600, 0xFFFFFFFFu, 'c', 'd'};
+    expect_row(want, 4);
+  }
+
+  /* A cluster written over the tail of a wide character blanks its head. */
+  {
+    const lt_uchar e_acute[] = {'e', 0x301};
+    struct lt_cell head;
+    assert(lt_set_cell_ex(1, 0, e_acute, 2, LT_DEFAULT, LT_DEFAULT) == LT_OK);
+    assert(lt_get_cell(0, 0, &head) == LT_OK);
+    assert(head.ch == ' ');
+  }
+
   assert(lt_shutdown() == LT_OK);
   close(slave);
   close(g_master);

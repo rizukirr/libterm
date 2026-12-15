@@ -320,6 +320,8 @@ int lt__render_run(const struct lt_cell *cells, int count) {
     p = lt__plat_reserve(max);
     if (!p) {
       for (int k = i; k < j; k++) {
+        if (cells[k].ch == LT__WIDE_TAIL)
+          continue; /* wide tail: nothing to emit */
         rc = lt__plat_render_cell(0, 0, &cells[k]);
         if (rc != LT_OK)
           return rc;
@@ -330,14 +332,15 @@ int lt__render_run(const struct lt_cell *cells, int count) {
 
     pos = 0;
     for (int k = i; k < j; k++) {
-      if (cells[k].ch == LT__WIDE_TAIL)
-        continue; /* wide tail: the head already advanced two columns */
       ch = cells[k].ch ? cells[k].ch : (lt_uchar)' ';
 
       if (ch < 0x80) {
         p[pos++] = (char)ch;
         continue;
       }
+
+      if (ch == LT__WIDE_TAIL)
+        continue; /* wide tail: the head already advanced two columns */
 
       char tmp[4];
       ub = lt__utf8_encode(ch, tmp);

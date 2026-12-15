@@ -153,6 +153,16 @@ int lt__wcwidth(lt_uchar ch) {
   if (ch < 0x20 || (ch >= 0x7F && ch < 0xA0))
     return -1;
 
+  /* Below the first zero-width range everything printable is one column.
+   * This keeps ASCII and Latin text out of the table search. */
+  if (ch < 0x0300)
+    return 1;
+
+  /* CJK Unified Ideographs and Hangul Syllables, the bulk of wide text. No
+   * zero-width range falls inside either block, so skip the table search. */
+  if ((ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xAC00 && ch <= 0xD7A3))
+    return 2;
+
   if (lt__in_table(ch, lt__zero_width,
                    sizeof(lt__zero_width) / sizeof(lt__zero_width[0])))
     return 0;

@@ -32,6 +32,7 @@ int lt_clear(void) {
 
   const size_t count = (size_t)lt__g.width * (size_t)lt__g.height;
   lt__buffer_clear(lt__g.back, (int)count, lt__g.clear_fg, lt__g.clear_bg);
+  lt__g.any_wide = false;
 
   for (int y = 0; y < lt__g.height; y++)
     lt__g.dirty_rows[y] = true;
