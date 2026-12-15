@@ -13,6 +13,7 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ### Fixed
 - POSIX input folded only the lead byte of Alt plus a non-ASCII character into the Alt event on terminals without the kitty protocol (`ESC C3 A4` is Alt-Ä). The continuation bytes arrived as `U+FFFD` or as stray keys. The whole UTF-8 character is now assembled, from the sequence or with the UTF-8 tail timeout, and reported once with `LT_MOD_ALT`.
+- Windows input lost Ctrl+digit and Ctrl+Shift+digit. The console delivers `uChar = 0` for most digits and a control byte for a few (Ctrl+2 is NUL, Ctrl+6 is 0x1E), and only Ctrl+letter was disambiguated. The modern model now reports the key's digit (virtual key `'0'..'9'`, independent of the layout) with the held modifiers, like POSIX with kitty (`CSI 49;5u`). Compat mode, AltGr+digit and numpad digits are unchanged.
 
 ## [0.1.3] - 2026-11-09
 
