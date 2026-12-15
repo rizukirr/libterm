@@ -11,6 +11,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 ### Fixed
 - Wide characters (CJK, emoji) shifted the rest of the row. `lt_print` advanced two cells for a 2-column glyph but left the second cell untouched, and `lt_present` emitted every cell as one character and advanced its cached cursor by one per cell. Whenever that second cell differed from the previous frame, a space went out behind the glyph. Each wide character then took three columns, the row shifted right and the cached cursor ran one column behind the terminal. `lt_set_cell` and `lt_set_cell_ex` now mark the second cell with an internal tail sentinel and clear a stale head or tail when either half is overwritten. The renderer emits nothing for the tail and never starts or ends a diff run between a head and its tail. The sentinel is internal: a caller that passes `0xFFFFFFFF` as a code point gets `U+FFFD`.
 
+### Fixed
+- POSIX input folded only the lead byte of Alt plus a non-ASCII character into the Alt event on terminals without the kitty protocol (`ESC C3 A4` is Alt-Ä). The continuation bytes arrived as `U+FFFD` or as stray keys. The whole UTF-8 character is now assembled, from the sequence or with the UTF-8 tail timeout, and reported once with `LT_MOD_ALT`.
+
 ## [0.1.3] - 2026-11-09
 
 Bug-fix release for POSIX input. No API or ABI change from 0.1.2. `lt_version()` returns `"0.1.3"`.

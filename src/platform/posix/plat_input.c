@@ -392,6 +392,28 @@ static int lt__posix_handle_alt_combo(const unsigned char *seq, size_t seq_len,
               (lt__g.input_mode & LT_INPUT_ALT);
   if (fold) {
     unsigned char b = seq[1];
+    /* Alt plus a UTF-8 character. A legacy terminal sends Alt-Ä on a German
+     * keyboard as ESC C3 A4. Folding only the lead byte left the continuation
+     * bytes to decode as U+FFFD or stray keys. Assemble the whole character,
+     * taking continuation bytes from seq or reading them with the UTF-8 tail
+     * timeout, and report it once with LT_MOD_ALT. */
+    int need = lt__utf8_char_length((char)b);
+    if (b >= 0xC2 && need >= 2 && need <= 4) {
+      unsigned char u[4] = {b, 0, 0, 0};
+      size_t have = 1, k = 2;
+      while (have < (size_t)need && k < seq_len)
+        u[have++] = seq[k++];
+      if (k < seq_len)
+        lt__posix_pending_push(seq + k, seq_len - k);
+      if (have < (size_t)need)
+        have = lt__posix_read_utf8_tail(u, have, (size_t)need);
+      lt_uchar cp = 0;
+      int dec = lt__utf8_decode((const char *)u, have, &cp);
+      ev->key = 0;
+      ev->ch = (dec == need) ? cp : 0xFFFD;
+      ev->mod |= LT_MOD_ALT;
+      return LT_OK;
+    }
     if (!lt__posix_ctrl_byte_event(b, ev))
       ev->ch = (lt_uchar)b;
     ev->mod |= LT_MOD_ALT;
