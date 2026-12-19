@@ -4,14 +4,17 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-20
+
+Bug-fix release for wide characters and for POSIX and Windows input. No function was added or removed, and the ABI is unchanged from 0.1.3. `lt_version()` returns `"0.1.4"`.
+
 ### Changed
+- `LT_VERSION_PATCH` in `libterm.h` is 4 and matches `lt_version()` again. It had stayed at 1 since 0.1.1.
 - Docs and source comments follow a plainer style: no dashes or semicolons used as punctuation, no bold-label lists, one line per paragraph in markdown. The roadmap marks not-applicable rows `[-]`.
 - `lt_wcwidth` answers ASCII, Latin, CJK ideographs and Hangul syllables without the table search, and `lt_print` no longer looks each width up a second time when it stores the cell.
 
 ### Fixed
 - Wide characters (CJK, emoji) shifted the rest of the row. `lt_print` advanced two cells for a 2-column glyph but left the second cell untouched, and `lt_present` emitted every cell as one character and advanced its cached cursor by one per cell. Whenever that second cell differed from the previous frame, a space went out behind the glyph. Each wide character then took three columns, the row shifted right and the cached cursor ran one column behind the terminal. `lt_set_cell` and `lt_set_cell_ex` now mark the second cell with an internal tail sentinel and clear a stale head or tail when either half is overwritten. The renderer emits nothing for the tail and never starts or ends a diff run between a head and its tail. The sentinel is internal: a caller that passes `0xFFFFFFFF` as a code point gets `U+FFFD`.
-
-### Fixed
 - POSIX input folded only the lead byte of Alt plus a non-ASCII character into the Alt event on terminals without the kitty protocol (`ESC C3 A4` is Alt-Ä). The continuation bytes arrived as `U+FFFD` or as stray keys. The whole UTF-8 character is now assembled, from the sequence or with the UTF-8 tail timeout, and reported once with `LT_MOD_ALT`.
 - On Windows, Ctrl+C terminated the process (0xC000013A) after a child process sharing the console had re-enabled `ENABLE_PROCESSED_INPUT`. `lt_init` now registers a console control handler, removed by `lt_shutdown`, that clears the flag again and queues the Ctrl+C key the console withheld, so the application still reads it as a key. Ctrl+Break, a `CTRL_C_EVENT` raised while processed input is off, and the close, logoff and shutdown events keep their default handling. Child processes do not inherit the handler, so commands spawned by the application can still be interrupted with Ctrl+C.
 - Windows input lost Ctrl+digit and Ctrl+Shift+digit. The console delivers `uChar = 0` for most digits and a control byte for a few (Ctrl+2 is NUL, Ctrl+6 is 0x1E), and only Ctrl+letter was disambiguated. The modern model now reports the key's digit (virtual key `'0'..'9'`, independent of the layout) with the held modifiers, like POSIX with kitty (`CSI 49;5u`). Compat mode, AltGr+digit and numpad digits are unchanged.
