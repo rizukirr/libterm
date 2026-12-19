@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX input reported the release of a cursor, navigation or function key as a second press on terminals with the kitty protocol. With event types on, these keys keep their legacy form and carry the event as a sub-parameter of the modifiers (`ESC[1;1:3A` is Up released, `ESC[6;1:3~` is Page Down released). The shared decoder stopped at the `:`, and the fallback parser took the final byte as a key press, so every arrow key moved twice. The decoder now reads the event type and sets `action`, and the release is dropped unless `LT_INPUT_RELEASE` is set, as for `CSI u` keys.
+
 ## [0.1.4] - 2026-12-20
 
 Bug-fix release for wide characters and for POSIX and Windows input. No function was added or removed, and the ABI is unchanged from 0.1.3. `lt_version()` returns `"0.1.4"`.

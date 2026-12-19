@@ -176,9 +176,18 @@ static uint16_t lt__km_letter_key(unsigned char final) {
   }
 }
 
-/* Parse ESC [ <p0> [; <p1>] <final> where finals are ~ (edit/function keys
- * by number), or A/B/C/D/H/F (cursor keys) or P/Q/R/S (F1-F4, the SS3 letters
- * move into a CSI when a modifier is held) and the params are decimal.
+/* kitty event type (the sub-parameter after the modifiers) to an action. */
+static uint8_t lt__km_action(int event) {
+  return (event == 2)   ? LT_KEY_REPEAT
+         : (event == 3) ? LT_KEY_RELEASE
+                        : LT_KEY_PRESS;
+}
+
+/* Parse ESC [ <p0> [; <p1>[:<event>]] <final> where finals are ~
+ * (edit/function keys by number), or A/B/C/D/H/F (cursor keys) or P/Q/R/S
+ * (F1-F4, the SS3 letters move into a CSI when a modifier is held) and the
+ * params are decimal. With kitty event types on, these keys carry the event
+ * as a sub-parameter of the modifiers (ESC [ 1 ; 1 : 3 A is Up released).
  * Returns MATCH/PARTIAL/NOMATCH. Only called for seq[1]=='[' with at least
  * one digit. */
 static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
@@ -186,14 +195,23 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
                                               size_t *consumed) {
   int params[2] = {0, 0};
   int pi = 0;
+  int event = 1;
+  int subfield = 0; /* within a param, after ':' */
   size_t i = 2;
   for (; i < len; i++) {
     unsigned char c = seq[i];
     if (c >= '0' && c <= '9') {
-      params[pi <= 1 ? pi : 1] = lt__km_accum(params[pi <= 1 ? pi : 1], c);
+      if (subfield == 0)
+        params[pi <= 1 ? pi : 1] = lt__km_accum(params[pi <= 1 ? pi : 1], c);
+      else if (pi == 1 && subfield == 1)
+        event = lt__km_accum(event == 1 ? 0 : event, c);
+      /* digits in other sub-parameters are ignored */
     } else if (c == ';') {
       if (pi < 1)
         pi++;
+      subfield = 0;
+    } else if (c == ':') {
+      subfield++;
     } else {
       break; /* final byte */
     }
@@ -217,7 +235,7 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
   out->key = key;
   out->mod = lt__km_mods(params[1]);
   out->ch = 0;
-  out->action = LT_KEY_PRESS;
+  out->action = lt__km_action(event);
   *consumed = len;
   return LT__KEY_MATCH;
 }
@@ -389,9 +407,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
 
   out->type = LT_EVENT_KEY;
   out->mod = lt__km_mods(mods);
-  out->action = (event == 2)   ? LT_KEY_REPEAT
-                : (event == 3) ? LT_KEY_RELEASE
-                               : LT_KEY_PRESS;
+  out->action = lt__km_action(event);
 
   /* A bare-modifier functional code, or a named control codepoint that kitty
    * reports as 13/9/127/27 under report-all-keys, maps to the same LT_KEY_* the
