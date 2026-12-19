@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX input turned Esc pressed just before an escape sequence into Alt+Esc and stray characters on terminals without the kitty protocol. When a cursor key, a mouse report or a focus report followed within the escape window, the bytes `ESC ESC [ A` were folded into Alt+Esc, and `[` and `A` arrived as typed text. ESC ESC followed at once by `[` or `O` is now reported as a lone Esc, and the sequence is decoded whole. A plain ESC ESC stays Alt+Esc.
+
 ## [0.1.4] - 2026-12-20
 
 Bug-fix release for wide characters and for POSIX and Windows input. No function was added or removed, and the ABI is unchanged from 0.1.3. `lt_version()` returns `"0.1.4"`.
