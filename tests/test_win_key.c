@@ -128,5 +128,36 @@ int main(void) {
   assert(ev.key == 0);
   assert(ev.mod == (LT_MOD_CTRL | LT_MOD_SHIFT));
 
+  /* Ctrl+1 -> '1' + CTRL, though the console sends uChar = 0. */
+  KEY_EVENT_RECORD c1 = mk('1', 0, 0, LEFT_CTRL_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&c1, 0, 0, &ev) == 1);
+  assert(ev.key == 0);
+  assert(ev.ch == '1');
+  assert(ev.mod == LT_MOD_CTRL);
+
+  /* Ctrl+Shift+1 -> '1' + CTRL|SHIFT. */
+  KEY_EVENT_RECORD cs1 =
+      mk('1', 0, 0, LEFT_CTRL_PRESSED | SHIFT_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&cs1, 0, 0, &ev) == 1);
+  assert(ev.ch == '1');
+  assert(ev.mod == (LT_MOD_CTRL | LT_MOD_SHIFT));
+
+  /* Ctrl+6 arrives as control byte 0x1E. It is still the digit, not 0x1E. */
+  KEY_EVENT_RECORD c6 = mk('6', 0, 0x1E, LEFT_CTRL_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&c6, 0x1E, 0, &ev) == 1);
+  assert(ev.ch == '6');
+  assert(ev.mod == LT_MOD_CTRL);
+
+  /* Compat model keeps the termbox2 control-byte semantics for Ctrl+6. */
+  assert(lt__win_key_event(&c6, 0x1E, LT_INPUT_COMPAT, &ev) == 1);
+  assert(ev.key == 0x1E);
+  assert(ev.ch == 0);
+
+  /* AltGr+2 (German: U+00B2) stays a character. */
+  KEY_EVENT_RECORD altgr2 =
+      mk('2', 0, 0xB2, LEFT_CTRL_PRESSED | RIGHT_ALT_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&altgr2, 0xB2, 0, &ev) == 1);
+  assert(ev.ch == 0xB2);
+
   return 0;
 }

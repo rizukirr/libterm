@@ -151,6 +151,16 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
     return 1;
   }
 
+  /* Ctrl+digit, modern model: the console sends uChar = 0 or a control byte
+   * (Ctrl+6 is 0x1E), so take the digit from the VK. AltGr+digit is printable
+   * and never gets here. */
+  if (!compat && cp < 0x20 && (st & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) &&
+      k->wVirtualKeyCode >= '0' && k->wVirtualKeyCode <= '9') {
+    ev->ch = (lt_uchar)k->wVirtualKeyCode;
+    ev->key = 0;
+    return 1;
+  }
+
   /* Standalone control byte (Ctrl+<non-letter>, or any Ctrl+letter in compat
    * mode): termbox2 model -> key = byte, ch = 0, mod = 0, matching POSIX. */
   if (cp != 0 && (cp < 0x20 || cp == 0x7F)) {
