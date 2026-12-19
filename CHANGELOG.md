@@ -13,7 +13,7 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ### Fixed
 - POSIX input folded only the lead byte of Alt plus a non-ASCII character into the Alt event on terminals without the kitty protocol (`ESC C3 A4` is Alt-Ä). The continuation bytes arrived as `U+FFFD` or as stray keys. The whole UTF-8 character is now assembled, from the sequence or with the UTF-8 tail timeout, and reported once with `LT_MOD_ALT`.
-- On Windows, Ctrl+C or Ctrl+Break could terminate the process (0xC000013A) after a child process sharing the console had re-enabled `ENABLE_PROCESSED_INPUT`. `lt_init` now registers a console control handler that consumes `CTRL_C_EVENT` and `CTRL_BREAK_EVENT`, so both keep arriving as keys as they do in POSIX raw mode, and `lt_shutdown` removes it. Child processes do not inherit the handler, so commands spawned by the application can still be interrupted with Ctrl+C.
+- On Windows, Ctrl+C terminated the process (0xC000013A) after a child process sharing the console had re-enabled `ENABLE_PROCESSED_INPUT`. `lt_init` now registers a console control handler, removed by `lt_shutdown`, that clears the flag again and queues the Ctrl+C key the console withheld, so the application still reads it as a key. Ctrl+Break, a `CTRL_C_EVENT` raised while processed input is off, and the close, logoff and shutdown events keep their default handling. Child processes do not inherit the handler, so commands spawned by the application can still be interrupted with Ctrl+C.
 
 ## [0.1.3] - 2026-11-09
 

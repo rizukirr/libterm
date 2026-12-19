@@ -22,17 +22,35 @@ static int lt__win_is_bad_handle(HANDLE h) {
   return h == NULL || h == INVALID_HANDLE_VALUE;
 }
 
-/* Ctrl+C and Ctrl+Break must reach the application as keys, not terminate
- * it. Clearing ENABLE_PROCESSED_INPUT alone is not enough. Child processes
- * that share the console (a shell, a filter, a spawned tool) often switch
- * processed input back on and leave it on when they exit. The next Ctrl+C
- * then raises CTRL_C_EVENT and kills the process (0xC000013A). A registered
- * handler that swallows both events matches POSIX, where raw mode clears
- * ISIG. Unlike SetConsoleCtrlHandler(NULL, TRUE), a handler function is not
- * inherited by child processes, so a command started from the application
- * can still be interrupted with Ctrl+C. */
+/* A child process can switch ENABLE_PROCESSED_INPUT back on. The console then
+ * raises CTRL_C_EVENT for Ctrl+C and queues no key. Clear the flag again and
+ * queue the key. Runs on a system thread, so the lock orders it against
+ * lt__plat_shutdown. */
+static SRWLOCK lt__win_ctrl_lock = SRWLOCK_INIT;
+
 static BOOL WINAPI lt__win_ctrl_handler(DWORD type) {
-  return (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT) ? TRUE : FALSE;
+  if (type != CTRL_C_EVENT)
+    return FALSE;
+
+  BOOL handled = FALSE;
+  DWORD mode = 0;
+  AcquireSRWLockExclusive(&lt__win_ctrl_lock);
+  if (lt__win_modes_saved && GetConsoleMode(lt__win_in, &mode) &&
+      (mode & ENABLE_PROCESSED_INPUT)) {
+    INPUT_RECORD rec = {0};
+    DWORD written = 0;
+    rec.EventType = KEY_EVENT;
+    rec.Event.KeyEvent.bKeyDown = TRUE;
+    rec.Event.KeyEvent.wRepeatCount = 1;
+    rec.Event.KeyEvent.wVirtualKeyCode = 'C';
+    rec.Event.KeyEvent.uChar.UnicodeChar = 0x03;
+    rec.Event.KeyEvent.dwControlKeyState = LEFT_CTRL_PRESSED;
+    (void)SetConsoleMode(lt__win_in, mode & ~(DWORD)ENABLE_PROCESSED_INPUT);
+    (void)WriteConsoleInputW(lt__win_in, &rec, 1, &written);
+    handled = TRUE;
+  }
+  ReleaseSRWLockExclusive(&lt__win_ctrl_lock);
+  return handled;
 }
 
 int lt__plat_init(void) {
@@ -94,9 +112,10 @@ int lt__plat_init(void) {
     return LT_ERR_INIT_OPEN;
   }
 
-  (void)SetConsoleCtrlHandler(lt__win_ctrl_handler, TRUE);
-
+  AcquireSRWLockExclusive(&lt__win_ctrl_lock);
   lt__win_modes_saved = 1;
+  ReleaseSRWLockExclusive(&lt__win_ctrl_lock);
+  (void)SetConsoleCtrlHandler(lt__win_ctrl_handler, TRUE);
   return LT_OK;
 }
 
@@ -116,6 +135,9 @@ int lt__plat_shutdown(void) {
   return LT_OK;
 #endif
 
+  (void)SetConsoleCtrlHandler(lt__win_ctrl_handler, FALSE);
+
+  AcquireSRWLockExclusive(&lt__win_ctrl_lock);
   if (lt__win_modes_saved) {
     (void)lt__plat_show_cursor(); /* restore cursor visibility (in alt) */
     static const char leave_alt[] = "\x1b[?1049l";
@@ -123,7 +145,6 @@ int lt__plat_shutdown(void) {
     (void)lt__plat_flush();
     (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
     (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
-    (void)SetConsoleCtrlHandler(lt__win_ctrl_handler, FALSE);
   }
 
   lt__win_in = INVALID_HANDLE_VALUE;
@@ -131,6 +152,7 @@ int lt__plat_shutdown(void) {
   lt__win_in_mode_orig = 0;
   lt__win_out_mode_orig = 0;
   lt__win_modes_saved = 0;
+  ReleaseSRWLockExclusive(&lt__win_ctrl_lock);
   return LT_OK;
 }
 
