@@ -62,7 +62,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { target: linux-x86_64,   os: ubuntu-latest,    method: native, toolchain: '', pkgs: '' }
+          # Pinned: on ubuntu-26.04 (GCC 15.2) the Release scalar object fails
+          # test_simd_emitted_scalar. Unpin once that is understood.
+          - { target: linux-x86_64,   os: ubuntu-24.04,     method: native, toolchain: '', pkgs: '' }
           - { target: linux-aarch64,  os: ubuntu-24.04-arm, method: native, toolchain: '', pkgs: '' }
           - { target: linux-riscv64,  os: ubuntu-latest,    method: cross,  toolchain: cmake/toolchains/riscv64-qemu.cmake, pkgs: gcc-riscv64-linux-gnu }
           - { target: windows-x86_64, os: ubuntu-latest,    method: cross,  toolchain: cmake/toolchains/mingw-w64.cmake,    pkgs: gcc-mingw-w64-x86-64 }
