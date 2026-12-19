@@ -128,11 +128,7 @@ int main(void) {
   assert(ev.key == 0);
   assert(ev.mod == (LT_MOD_CTRL | LT_MOD_SHIFT));
 
-  /* Ctrl+digit, modern model. The console delivers uChar = 0 for most digits
-   * and a control byte for a few (Ctrl+2 is NUL, Ctrl+6 is 0x1E), and the
-   * digit was lost. Expected: ch is the digit plus CTRL, independent of the
-   * layout (German Shift+1 is '!' but the key is still '1'), like POSIX with
-   * kitty (CSI 49;5u). */
+  /* Ctrl+1 -> '1' + CTRL, though the console sends uChar = 0. */
   KEY_EVENT_RECORD c1 = mk('1', 0, 0, LEFT_CTRL_PRESSED, TRUE, 1);
   assert(lt__win_key_event(&c1, 0, 0, &ev) == 1);
   assert(ev.key == 0);
@@ -157,8 +153,7 @@ int main(void) {
   assert(ev.key == 0x1E);
   assert(ev.ch == 0);
 
-  /* AltGr+digit (Ctrl+Alt with a printable char, e.g. German AltGr+2 = ²) is
-   * a character and must stay one. */
+  /* AltGr+2 (German: U+00B2) stays a character. */
   KEY_EVENT_RECORD altgr2 =
       mk('2', 0, 0xB2, LEFT_CTRL_PRESSED | RIGHT_ALT_PRESSED, TRUE, 1);
   assert(lt__win_key_event(&altgr2, 0xB2, 0, &ev) == 1);
