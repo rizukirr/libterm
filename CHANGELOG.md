@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX mouse reporting never reported a drag. `LT_INPUT_MOUSE` enabled xterm mode 1000, which reports press and release only, so `LT_MOD_MOTION` could not occur on POSIX while the Windows backend reports drags through `MOUSE_MOVED`. It now enables mode 1002 (button-event tracking), which adds motion while a button is held. Moves without a button stay silent, and the SGR encoding (1006) is unchanged.
+
 ## [0.1.4] - 2026-12-20
 
 Bug-fix release for wide characters and for POSIX and Windows input. No function was added or removed, and the ABI is unchanged from 0.1.3. `lt_version()` returns `"0.1.4"`.

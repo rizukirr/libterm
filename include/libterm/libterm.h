@@ -409,11 +409,11 @@ LT_API int lt_get_fds(int *ttyfd, int *resizefd);
 /* Select how input is reported, an OR of LT_INPUT_* flags. LT_INPUT_ESC (the
  * default) reports a lone ESC as its own key and an Alt-combo as ESC followed
  * by the key; LT_INPUT_ALT folds an Alt-combo into one event with LT_MOD_ALT
- * set. OR in LT_INPUT_MOUSE to enable SGR (1006) mouse reporting (emits the
- * enable handshake; clearing it emits the disable). OR in LT_INPUT_RELEASE to
- * receive key-release events (suppressed by default). LT_INPUT_CURRENT queries
- * without changing. Returns the resulting mode (the current mode for
- * LT_INPUT_CURRENT). */
+ * set. OR in LT_INPUT_MOUSE to enable SGR (1006) mouse reporting with drags
+ * as LT_MOD_MOTION (emits the enable handshake; clearing it emits the
+ * disable). OR in LT_INPUT_RELEASE to receive key-release events (suppressed
+ * by default). LT_INPUT_CURRENT queries without changing. Returns the
+ * resulting mode (the current mode for LT_INPUT_CURRENT). */
 LT_API int lt_set_input_mode(int mode);
 
 /* ---- output mode flags ---- */
