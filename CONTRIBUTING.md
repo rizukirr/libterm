@@ -2,6 +2,8 @@
 
 This page is short, and every rule on it exists because something broke without it.
 
+Using an AI tool? Read [AI_POLICY.md](AI_POLICY.md). Agents should read [AGENTS.md](AGENTS.md), which also lists the performance, memory and security rules every change must meet.
+
 ## Quickstart
 
 ```sh
