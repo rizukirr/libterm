@@ -518,7 +518,10 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
   if (seq[0] == 0x1b && len == 2 && seq[1] == '[')
     return LT__KEY_PARTIAL; /* ESC [ could still become mouse or a key */
 
-  if (seq[0] == 0x1b) {
+  /* No fixed sequence has a digit after ESC [, so parametric keys skip the
+   * table. */
+  bool csi_digit = len >= 3 && seq[1] == '[' && seq[2] >= '0' && seq[2] <= '9';
+  if (seq[0] == 0x1b && !csi_digit) {
     enum lt__key_match m = lt__match_fixed(seq, len, out, consumed);
     if (m != LT__KEY_NOMATCH)
       return m;
