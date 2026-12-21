@@ -195,7 +195,7 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
                                               size_t *consumed) {
   int params[2] = {0, 0};
   int pi = 0;
-  int event = 1;
+  int event = 0;    /* 0 and 1 are press */
   int subfield = 0; /* within a param, after ':' */
   size_t i = 2;
   for (; i < len; i++) {
@@ -204,7 +204,7 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
       if (subfield == 0)
         params[pi <= 1 ? pi : 1] = lt__km_accum(params[pi <= 1 ? pi : 1], c);
       else if (pi == 1 && subfield == 1)
-        event = lt__km_accum(event == 1 ? 0 : event, c);
+        event = lt__km_accum(event, c);
       /* digits in other sub-parameters are ignored */
     } else if (c == ';') {
       if (pi < 1)
@@ -369,7 +369,7 @@ static uint16_t lt__named_control_key(uint32_t cp) {
 static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
                                             size_t len, struct lt_event *out,
                                             size_t *consumed) {
-  int code = 0, mods = 0, event = 1, text = 0;
+  int code = 0, mods = 0, event = 0, text = 0;
   bool seen_code = false;
   int field = 0;    /* 0=code, 1=mods, 2=text */
   int subfield = 0; /* within a field, after ':' */
@@ -383,7 +383,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
       } else if (field == 1 && subfield == 0) {
         mods = lt__km_accum(mods, c);
       } else if (field == 1 && subfield == 1) {
-        event = lt__km_accum(event == 1 ? 0 : event, c);
+        event = lt__km_accum(event, c);
       } else if (field == 2 && subfield == 0) {
         text = lt__km_accum(text, c); /* first text codepoint only */
       }

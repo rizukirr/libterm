@@ -139,6 +139,9 @@ int main(void) {
     assert(e.action == LT_KEY_RELEASE);
   }
   assert(decode_ok("\x1b[1;5C", 6, 0).action == LT_KEY_PRESS);
+  /* An unknown event type is a press: 12 is not 2, 13 is not 3. */
+  assert(decode_ok("\x1b[1;1:12A", 9, 0).action == LT_KEY_PRESS);
+  assert(decode_ok("\x1b[97;1:13u", 10, 0).action == LT_KEY_PRESS);
 
   /* Overflowing numeric run must not crash; key resolves by first field. */
   assert(decode_ok("\x1b[3;9999999999~", 15, 0).key == LT_KEY_DELETE);
