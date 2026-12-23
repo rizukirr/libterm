@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Windows input lost Ctrl plus a key whose base character is not ASCII. The console delivers `uChar = 0` for German Ctrl+Ä and Ctrl+Ö (`VK_OEM_7`, `VK_OEM_3`), so no event was produced, and 0x1B for German Ctrl+Ü (`VK_OEM_1`), which was reported as Escape. The modern model now reports the key's unshifted base character from the keyboard layout (`MapVirtualKeyW`, Latin-1 capitals lowercased) with the held modifiers, like Ctrl+letter. Compat mode, AltGr chords and keys with an ASCII base character (US Ctrl+[) are unchanged.
+
 ## [0.1.4] - 2026-12-20
 
 Bug-fix release for wide characters and for POSIX and Windows input. No function was added or removed, and the ABI is unchanged from 0.1.3. `lt_version()` returns `"0.1.4"`.
