@@ -113,6 +113,36 @@ int main(void) {
     assert(e.key == LT_KEY_DELETE && e.mod == LT_MOD_ALT);
   }
 
+  /* kitty event type on legacy-form keys: ESC [ 1 ; mods : event A and
+   * ESC [ n ; mods : event ~. 1 press, 2 repeat, 3 release. */
+  {
+    struct lt_event e = decode_ok("\x1b[1;1:3A", 8, 0); /* up release */
+    assert(e.key == LT_KEY_ARROW_UP && e.mod == 0);
+    assert(e.action == LT_KEY_RELEASE);
+  }
+  {
+    struct lt_event e = decode_ok("\x1b[1;5:2C", 8, 0); /* ctrl+right repeat */
+    assert(e.key == LT_KEY_ARROW_RIGHT && e.mod == LT_MOD_CTRL);
+    assert(e.action == LT_KEY_REPEAT);
+  }
+  {
+    struct lt_event e = decode_ok("\x1b[1;1:1H", 8, 0); /* home press */
+    assert(e.key == LT_KEY_HOME && e.action == LT_KEY_PRESS);
+  }
+  {
+    struct lt_event e = decode_ok("\x1b[6;1:3~", 8, 0); /* pgdn release */
+    assert(e.key == LT_KEY_PGDN && e.action == LT_KEY_RELEASE);
+  }
+  {
+    struct lt_event e = decode_ok("\x1b[1;2:3P", 8, 0); /* shift+F1 release */
+    assert(e.key == LT_KEY_F1 && e.mod == LT_MOD_SHIFT);
+    assert(e.action == LT_KEY_RELEASE);
+  }
+  assert(decode_ok("\x1b[1;5C", 6, 0).action == LT_KEY_PRESS);
+  /* An unknown event type is a press: 12 is not 2, 13 is not 3. */
+  assert(decode_ok("\x1b[1;1:12A", 9, 0).action == LT_KEY_PRESS);
+  assert(decode_ok("\x1b[97;1:13u", 10, 0).action == LT_KEY_PRESS);
+
   /* Overflowing numeric run must not crash; key resolves by first field. */
   assert(decode_ok("\x1b[3;9999999999~", 15, 0).key == LT_KEY_DELETE);
 

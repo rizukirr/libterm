@@ -28,6 +28,11 @@ static void nap_ms(long ms) {
   nanosleep(&t, NULL);
 }
 
+static void put(int fd, const char *bytes, size_t n) {
+  ssize_t w = write(fd, bytes, n);
+  (void)w;
+}
+
 /* Fork a writer that emits `bytes` split into two fragments around a gap. The
  * gap (40ms) exceeds zero but stays under the reader's grace period (50ms), so
  * a correct reader waits and reassembles while a zero-timeout reader truncates.
@@ -116,6 +121,60 @@ int main(void) {
     assert(ev.key == LT_KEY_ESC);
     int st;
     waitpid(pid, &st, 0);
+  }
+
+  /* Esc pressed just before a cursor key arrived: ESC ESC [ A is a lone Esc
+   * and then Up, not Alt+Esc and the characters '[' and 'A'. */
+  {
+    put(master, "\x1b\x1b[A", 4);
+    struct lt_event ev;
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.type == LT_EVENT_KEY);
+    assert(ev.key == LT_KEY_ESC && ev.mod == 0);
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.key == LT_KEY_ARROW_UP && ev.ch == 0);
+  }
+
+  /* The same with the sequence arriving a little later, inside the window. */
+  {
+    pid_t pid = fork();
+    if (pid == 0) {
+      nap_ms(30);
+      put(master, "\x1b\x1b", 2);
+      nap_ms(20);
+      put(master, "[B", 2);
+      nap_ms(100);
+      _exit(0);
+    }
+    assert(pid > 0);
+    struct lt_event ev;
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.key == LT_KEY_ESC && ev.mod == 0);
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.key == LT_KEY_ARROW_DOWN);
+    int st;
+    waitpid(pid, &st, 0);
+  }
+
+  /* A plain ESC ESC stays Alt+Esc, and ESC ESC x is Alt+Esc and then x. */
+  {
+    put(master, "\x1b\x1b", 2);
+    struct lt_event ev;
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.key == LT_KEY_ESC && ev.mod == LT_MOD_ALT);
+
+    put(master, "\x1b\x1bx", 3);
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.key == LT_KEY_ESC && ev.mod == LT_MOD_ALT);
+    memset(&ev, 0, sizeof(ev));
+    assert(lt_peek_event(&ev, 3000) == LT_OK);
+    assert(ev.ch == 'x' && ev.mod == 0);
   }
 
   /* UTF-8 character split after the lead byte with a gap longer than the ESC

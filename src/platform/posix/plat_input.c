@@ -78,6 +78,17 @@ static void lt__posix_pushback_push(unsigned char b) {
   lt__posix_pushback_tail = next;
 }
 
+/* Put a byte back at the front of the ring, so it is the next one read. A
+ * full ring drops it, like the push above. */
+static void lt__posix_pushback_unshift(unsigned char b) {
+  size_t prev =
+      (lt__posix_pushback_head + LT__PUSHBACK_CAP - 1) % LT__PUSHBACK_CAP;
+  if (prev == lt__posix_pushback_tail)
+    return;
+  lt__posix_pushback_head = prev;
+  lt__posix_pushback[prev] = b;
+}
+
 static bool lt__posix_pushback_pop(unsigned char *out) {
   if (lt__posix_pushback_head == lt__posix_pushback_tail)
     return false;
@@ -377,6 +388,21 @@ static bool lt__posix_pending_pop(struct lt_event *ev) {
   return true;
 }
 
+/* After ESC ESC: does a new escape sequence start at the second ESC? True
+ * when '[' or 'O' follows within the escape window. The second ESC and that
+ * byte then go back to the front of the pushback ring, so the decoder sees
+ * the sequence whole. Any other byte goes back alone. */
+static bool lt__posix_esc_starts_sequence(void) {
+  unsigned char nb;
+  if (!lt__posix_read_one_grace(&nb))
+    return false;
+  lt__posix_pushback_unshift(nb);
+  if (nb != '[' && nb != 'O')
+    return false;
+  lt__posix_pushback_unshift(0x1b);
+  return true;
+}
+
 /* Handle an ESC-prefixed sequence that no recognized-key branch claimed, i.e.
  * Alt+<key>, which a legacy terminal encodes as ESC then the key byte(s).
  * (On a kitty-capable terminal Alt arrives as a CSI-u modifier and never
@@ -392,6 +418,16 @@ static int lt__posix_handle_alt_combo(const unsigned char *seq, size_t seq_len,
               (lt__g.input_mode & LT_INPUT_ALT);
   if (fold) {
     unsigned char b = seq[1];
+    /* Esc pressed just before a sequence arrived (a cursor key, a mouse or
+     * focus report): ESC ESC [ is a lone Esc and then the sequence, not
+     * Alt+Esc and stray characters. A plain ESC ESC stays Alt+Esc. */
+    if (b == 0x1b && seq_len == 2 && lt__posix_esc_starts_sequence()) {
+      ev->type = LT_EVENT_KEY;
+      ev->mod = 0;
+      ev->key = LT_KEY_ESC;
+      ev->ch = 0;
+      return LT_OK;
+    }
     /* Alt plus a UTF-8 character. A legacy terminal sends Alt-Ä on a German
      * keyboard as ESC C3 A4. Folding only the lead byte left the continuation
      * bytes to decode as U+FFFD or stray keys. Assemble the whole character,

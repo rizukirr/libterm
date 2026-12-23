@@ -176,9 +176,18 @@ static uint16_t lt__km_letter_key(unsigned char final) {
   }
 }
 
-/* Parse ESC [ <p0> [; <p1>] <final> where finals are ~ (edit/function keys
- * by number), or A/B/C/D/H/F (cursor keys) or P/Q/R/S (F1-F4, the SS3 letters
- * move into a CSI when a modifier is held) and the params are decimal.
+/* kitty event type (the sub-parameter after the modifiers) to an action. */
+static uint8_t lt__km_action(int event) {
+  return (event == 2)   ? LT_KEY_REPEAT
+         : (event == 3) ? LT_KEY_RELEASE
+                        : LT_KEY_PRESS;
+}
+
+/* Parse ESC [ <p0> [; <p1>[:<event>]] <final> where finals are ~
+ * (edit/function keys by number), or A/B/C/D/H/F (cursor keys) or P/Q/R/S
+ * (F1-F4, the SS3 letters move into a CSI when a modifier is held) and the
+ * params are decimal. With kitty event types on, these keys carry the event
+ * as a sub-parameter of the modifiers (ESC [ 1 ; 1 : 3 A is Up released).
  * Returns MATCH/PARTIAL/NOMATCH. Only called for seq[1]=='[' with at least
  * one digit. */
 static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
@@ -186,14 +195,23 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
                                               size_t *consumed) {
   int params[2] = {0, 0};
   int pi = 0;
+  int event = 0;    /* 0 and 1 are press */
+  int subfield = 0; /* within a param, after ':' */
   size_t i = 2;
   for (; i < len; i++) {
     unsigned char c = seq[i];
     if (c >= '0' && c <= '9') {
-      params[pi <= 1 ? pi : 1] = lt__km_accum(params[pi <= 1 ? pi : 1], c);
+      if (subfield == 0)
+        params[pi <= 1 ? pi : 1] = lt__km_accum(params[pi <= 1 ? pi : 1], c);
+      else if (pi == 1 && subfield == 1)
+        event = lt__km_accum(event, c);
+      /* digits in other sub-parameters are ignored */
     } else if (c == ';') {
       if (pi < 1)
         pi++;
+      subfield = 0;
+    } else if (c == ':') {
+      subfield++;
     } else {
       break; /* final byte */
     }
@@ -217,7 +235,7 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
   out->key = key;
   out->mod = lt__km_mods(params[1]);
   out->ch = 0;
-  out->action = LT_KEY_PRESS;
+  out->action = lt__km_action(event);
   *consumed = len;
   return LT__KEY_MATCH;
 }
@@ -351,7 +369,7 @@ static uint16_t lt__named_control_key(uint32_t cp) {
 static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
                                             size_t len, struct lt_event *out,
                                             size_t *consumed) {
-  int code = 0, mods = 0, event = 1, text = 0;
+  int code = 0, mods = 0, event = 0, text = 0;
   bool seen_code = false;
   int field = 0;    /* 0=code, 1=mods, 2=text */
   int subfield = 0; /* within a field, after ':' */
@@ -365,7 +383,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
       } else if (field == 1 && subfield == 0) {
         mods = lt__km_accum(mods, c);
       } else if (field == 1 && subfield == 1) {
-        event = lt__km_accum(event == 1 ? 0 : event, c);
+        event = lt__km_accum(event, c);
       } else if (field == 2 && subfield == 0) {
         text = lt__km_accum(text, c); /* first text codepoint only */
       }
@@ -389,9 +407,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
 
   out->type = LT_EVENT_KEY;
   out->mod = lt__km_mods(mods);
-  out->action = (event == 2)   ? LT_KEY_REPEAT
-                : (event == 3) ? LT_KEY_RELEASE
-                               : LT_KEY_PRESS;
+  out->action = lt__km_action(event);
 
   /* A bare-modifier functional code, or a named control codepoint that kitty
    * reports as 13/9/127/27 under report-all-keys, maps to the same LT_KEY_* the
@@ -502,7 +518,10 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
   if (seq[0] == 0x1b && len == 2 && seq[1] == '[')
     return LT__KEY_PARTIAL; /* ESC [ could still become mouse or a key */
 
-  if (seq[0] == 0x1b) {
+  /* No fixed sequence has a digit after ESC [, so parametric keys skip the
+   * table. */
+  bool csi_digit = len >= 3 && seq[1] == '[' && seq[2] >= '0' && seq[2] <= '9';
+  if (seq[0] == 0x1b && !csi_digit) {
     enum lt__key_match m = lt__match_fixed(seq, len, out, consumed);
     if (m != LT__KEY_NOMATCH)
       return m;
