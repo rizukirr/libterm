@@ -81,6 +81,13 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/include
     )
     add_test(NAME test_win_ctrl_handler COMMAND test_win_ctrl_handler)
+    # White-box: compiles plat_keys.c with a stubbed MapVirtualKeyW, no library.
+    add_executable(test_win_key_oem test_win_key_oem.c)
+    target_include_directories(test_win_key_oem PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+        ${PROJECT_SOURCE_DIR}/include
+    )
+    add_test(NAME test_win_key_oem COMMAND test_win_key_oem)
     libterm_add_test(test_win_color_query)
 endif()
 if(NOT WIN32)

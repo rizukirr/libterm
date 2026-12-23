@@ -75,6 +75,18 @@ uint16_t lt__win_bare_modifier_key(const KEY_EVENT_RECORD *k) {
   }
 }
 
+/* Unshifted base character of a key in the active layout, lowercased, or 0
+ * when it is ASCII, a dead key or unmapped. An ASCII base keeps its control
+ * byte (US Ctrl+[ is ESC). */
+static lt_uchar lt__win_non_ascii_base_char(WORD vk) {
+  UINT m = MapVirtualKeyW(vk, MAPVK_VK_TO_CHAR);
+  if ((m & 0x80000000u) || m < 0xA0 || m >= 0x10000) /* bit 31: dead key */
+    return 0;
+  if (m >= 0xC0 && m <= 0xDE && m != 0xD7)
+    m += 0x20; /* Latin-1 capital to small letter */
+  return (lt_uchar)m;
+}
+
 int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
                       struct lt_event *ev) {
   bool compat = (input_mode & LT_INPUT_COMPAT) != 0;
@@ -159,6 +171,20 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
     ev->ch = (lt_uchar)k->wVirtualKeyCode;
     ev->key = 0;
     return 1;
+  }
+
+  /* Ctrl+<key with a non-ASCII base character>, modern model: the console
+   * sends uChar = 0 (German Ctrl+Ä) or a control byte that belongs to another
+   * key on the US layout (German Ctrl+Ü is 0x1B), so take the character from
+   * the layout. Ctrl+Alt is AltGr and stays a character chord. */
+  if (!compat && cp < 0x20 && (st & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) &&
+      !(st & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED))) {
+    lt_uchar base = lt__win_non_ascii_base_char(k->wVirtualKeyCode);
+    if (base) {
+      ev->ch = base;
+      ev->key = 0;
+      return 1;
+    }
   }
 
   /* Standalone control byte (Ctrl+<non-letter>, or any Ctrl+letter in compat
