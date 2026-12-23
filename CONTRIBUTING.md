@@ -21,7 +21,7 @@ ctest --test-dir build          # full suite, a few seconds
 |---|---|---|
 | clang-format | exactly 22.x | the repo's `.clang-format` uses `Language: C`, which versions 19 to 21 reject outright. CI pins 22 and the tree is formatted to it. |
 | CMake | ≥ 3.32 | `cmake_minimum_required` |
-| Compiler | GCC or Clang (C11) | MSVC is not currently validated |
+| Compiler | GCC, Clang or MSVC (C11) | CI builds and tests all three |
 
 Run `clang-format -i` (v22) on touched C and H files before pushing. The `clang-format` CI job is a hard gate.
 

@@ -169,6 +169,11 @@ if(LIBTERM_BUILD_STATIC)
         PUBLIC  ${LIBTERM_PUBLIC_INCLUDES}
         PRIVATE ${LIBTERM_PRIVATE_INCLUDES}
     )
+    # MSVC names a static lib and a DLL's import lib both term.lib, and the
+    # import lib overwrites the static one.
+    if(CMAKE_STATIC_LIBRARY_SUFFIX STREQUAL CMAKE_IMPORT_LIBRARY_SUFFIX)
+        set_target_properties(libterm_static PROPERTIES OUTPUT_NAME term_static)
+    endif()
     libterm_set_warnings(libterm_static)
     add_library(Libterm::static ALIAS libterm_static)
 endif()
