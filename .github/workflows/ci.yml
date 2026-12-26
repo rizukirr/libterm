@@ -94,10 +94,7 @@ jobs:
   # (cross binaries can't be run without wine — this verifies they build).
   #
   # MinGW covers the Win32 path: cross-compiled here, built AND executed
-  # natively by windows-mingw-native below. MSVC remains unvalidated — the
-  # previously recorded blocker (winnt.h "No Target Architecture" out of
-  # errors.c) looks stale (errors.c's include chain has no Windows headers);
-  # settling it is a future compile-only experiment.
+  # natively by windows-mingw-native below. windows-msvc covers MSVC.
   # --------------------------------------------------------------------------
   build-mingw:
     name: windows-mingw-cross
@@ -148,6 +145,26 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # --------------------------------------------------------------------------
+  # Native MSVC build + tests with the Visual Studio generator. Examples and
+  # bench are built too, since they include Windows headers of their own.
+  # --------------------------------------------------------------------------
+  windows-msvc:
+    name: windows-msvc
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: 'latest'
+      - name: Configure
+        run: cmake -S . -B build -DLIBTERM_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
 
   # --------------------------------------------------------------------------
   # Install/export wiring: stage-install + find_package(Libterm) consumer,

@@ -1,5 +1,4 @@
 #if defined(_WIN32)
-#include <profileapi.h>
 #include <windows.h>
 #else
 #define _POSIX_C_SOURCE 200809L
