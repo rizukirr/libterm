@@ -8,79 +8,6 @@
  */
 #include "internal.h"
 #include "libterm/libterm.h"
-#include <string.h>
-
-struct lt__key_seq {
-  const char *bytes;
-  uint16_t key;
-  uint8_t mod;
-};
-
-/* Fixed, non-parametric escape sequences. Longest entries are fine in any
- * order. The matcher checks full equality and separately tracks prefixes. */
-static const struct lt__key_seq lt__fixed_seqs[] = {
-    /* xterm normal cursor / edit */
-    {"\x1b[A", LT_KEY_ARROW_UP, 0},
-    {"\x1b[B", LT_KEY_ARROW_DOWN, 0},
-    {"\x1b[C", LT_KEY_ARROW_RIGHT, 0},
-    {"\x1b[D", LT_KEY_ARROW_LEFT, 0},
-    {"\x1b[H", LT_KEY_HOME, 0},
-    {"\x1b[F", LT_KEY_END, 0},
-    {"\x1b[Z", LT_KEY_BACK_TAB, 0},
-    /* SS3 application cursor / Home / End */
-    {"\x1bOA", LT_KEY_ARROW_UP, 0},
-    {"\x1bOB", LT_KEY_ARROW_DOWN, 0},
-    {"\x1bOC", LT_KEY_ARROW_RIGHT, 0},
-    {"\x1bOD", LT_KEY_ARROW_LEFT, 0},
-    {"\x1bOH", LT_KEY_HOME, 0},
-    {"\x1bOF", LT_KEY_END, 0},
-    /* SS3 function keys F1-F4 (xterm, screen, PuTTY) */
-    {"\x1bOP", LT_KEY_F1, 0},
-    {"\x1bOQ", LT_KEY_F2, 0},
-    {"\x1bOR", LT_KEY_F3, 0},
-    {"\x1bOS", LT_KEY_F4, 0},
-    /* rxvt Shift+arrows (lowercase CSI finals) */
-    {"\x1b[a", LT_KEY_ARROW_UP, LT_MOD_SHIFT},
-    {"\x1b[b", LT_KEY_ARROW_DOWN, LT_MOD_SHIFT},
-    {"\x1b[c", LT_KEY_ARROW_RIGHT, LT_MOD_SHIFT},
-    {"\x1b[d", LT_KEY_ARROW_LEFT, LT_MOD_SHIFT},
-    /* rxvt Ctrl+arrows (SS3 lowercase) */
-    {"\x1bOa", LT_KEY_ARROW_UP, LT_MOD_CTRL},
-    {"\x1bOb", LT_KEY_ARROW_DOWN, LT_MOD_CTRL},
-    {"\x1bOc", LT_KEY_ARROW_RIGHT, LT_MOD_CTRL},
-    {"\x1bOd", LT_KEY_ARROW_LEFT, LT_MOD_CTRL},
-    /* Linux console F1-F5 */
-    {"\x1b[[A", LT_KEY_F1, 0},
-    {"\x1b[[B", LT_KEY_F2, 0},
-    {"\x1b[[C", LT_KEY_F3, 0},
-    {"\x1b[[D", LT_KEY_F4, 0},
-    {"\x1b[[E", LT_KEY_F5, 0},
-};
-
-/* Try the fixed table. Returns MATCH (out filled, *consumed set), PARTIAL (seq
- * is a strict prefix of some entry), or NOMATCH. */
-static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
-                                          struct lt_event *out,
-                                          size_t *consumed) {
-  bool any_prefix = false;
-  for (size_t i = 0; i < sizeof(lt__fixed_seqs) / sizeof(lt__fixed_seqs[0]);
-       i++) {
-    const char *p = lt__fixed_seqs[i].bytes;
-    size_t plen = strlen(p);
-    if (len == plen && memcmp(seq, p, plen) == 0) {
-      out->type = LT_EVENT_KEY;
-      out->key = lt__fixed_seqs[i].key;
-      out->mod = lt__fixed_seqs[i].mod;
-      out->ch = 0;
-      out->action = LT_KEY_PRESS;
-      *consumed = len;
-      return LT__KEY_MATCH;
-    }
-    if (len < plen && memcmp(seq, p, len) == 0)
-      any_prefix = true;
-  }
-  return any_prefix ? LT__KEY_PARTIAL : LT__KEY_NOMATCH;
-}
 
 #define LT__KM_NUM_CAP 1000000
 static int lt__km_accum(int acc, unsigned char d) {
@@ -174,6 +101,48 @@ static uint16_t lt__km_letter_key(unsigned char final) {
   default:
     return 0;
   }
+}
+
+_Static_assert(LT_KEY_F5 == LT_KEY_F1 - 4, "F1-F5 are consecutive");
+
+/* Fixed, non-parametric sequences: ESC [ or ESC O and one final (xterm,
+ * SS3, rxvt Shift+arrow ESC [ a and Ctrl+arrow ESC O a), and the Linux
+ * console's ESC [ [ A..E for F1-F5. CSI P..S is F1-F4 only with a modifier
+ * parameter. Returns MATCH, PARTIAL (a strict prefix of one) or NOMATCH. */
+static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
+                                          struct lt_event *out,
+                                          size_t *consumed) {
+  if (len < 3)
+    return (len == 1 || seq[1] == '[' || seq[1] == 'O') ? LT__KEY_PARTIAL
+                                                        : LT__KEY_NOMATCH;
+  unsigned char f = seq[len - 1];
+  uint16_t key = 0;
+  uint8_t mod = 0;
+  if (len == 3 && (seq[1] == '[' || seq[1] == 'O')) {
+    bool csi = seq[1] == '[';
+    if (f >= 'a' && f <= 'd') {
+      key = lt__km_letter_key((unsigned char)(f - 'a' + 'A'));
+      mod = csi ? LT_MOD_SHIFT : LT_MOD_CTRL;
+    } else if (csi && f == 'Z') {
+      key = LT_KEY_BACK_TAB;
+    } else if (csi && f == '[') {
+      return LT__KEY_PARTIAL;
+    } else if (!csi || f < 'P' || f > 'S') {
+      key = lt__km_letter_key(f);
+    }
+  } else if (len == 4 && seq[1] == '[' && seq[2] == '[' && f >= 'A' &&
+             f <= 'E') {
+    key = (uint16_t)(LT_KEY_F1 - (f - 'A'));
+  }
+  if (key == 0)
+    return LT__KEY_NOMATCH;
+  out->type = LT_EVENT_KEY;
+  out->key = key;
+  out->mod = mod;
+  out->ch = 0;
+  out->action = LT_KEY_PRESS;
+  *consumed = len;
+  return LT__KEY_MATCH;
 }
 
 /* kitty event type (the sub-parameter after the modifiers) to an action. */
@@ -518,10 +487,7 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
   if (seq[0] == 0x1b && len == 2 && seq[1] == '[')
     return LT__KEY_PARTIAL; /* ESC [ could still become mouse or a key */
 
-  /* No fixed sequence has a digit after ESC [, so parametric keys skip the
-   * table. */
-  bool csi_digit = len >= 3 && seq[1] == '[' && seq[2] >= '0' && seq[2] <= '9';
-  if (seq[0] == 0x1b && !csi_digit) {
+  if (seq[0] == 0x1b) {
     enum lt__key_match m = lt__match_fixed(seq, len, out, consumed);
     if (m != LT__KEY_NOMATCH)
       return m;

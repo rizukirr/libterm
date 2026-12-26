@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+- Input decoding of fixed escape sequences no longer scans a table. SS3 keys (`ESC O P`), rxvt Ctrl and Shift arrows and Linux console F1-F5 decode in 3 ns instead of 70 to 100 ns, a bare Alt+key in 2 ns instead of 140 ns, and `ESC [ A` in 4 ns instead of 6.5 ns. The decoded events are unchanged.
+
 ### Fixed
 - Windows input lost Ctrl plus a key whose base character is not ASCII. The console delivers `uChar = 0` for German Ctrl+Ä and Ctrl+Ö (`VK_OEM_7`, `VK_OEM_3`), so no event was produced, and 0x1B for German Ctrl+Ü (`VK_OEM_1`), which was reported as Escape. The modern model now reports the key's unshifted base character from the keyboard layout (`MapVirtualKeyW`, Latin-1 capitals lowercased) with the held modifiers, like Ctrl+letter. Compat mode, AltGr chords and keys with an ASCII base character (US Ctrl+[) are unchanged.
 - POSIX input turned Esc pressed just before an escape sequence into Alt+Esc and stray characters on terminals without the kitty protocol. When a cursor key, a mouse report or a focus report followed within the escape window, the bytes `ESC ESC [ A` were folded into Alt+Esc, and `[` and `A` arrived as typed text. ESC ESC followed at once by `[` or `O` is now reported as a lone Esc, and the sequence is decoded whole. A plain ESC ESC stays Alt+Esc.
