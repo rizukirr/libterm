@@ -4,6 +4,10 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-26
+
+Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.
+
 ### Changed
 - Input decoding of fixed escape sequences no longer scans a table. SS3 keys (`ESC O P`), rxvt Ctrl and Shift arrows and Linux console F1-F5 decode in 3 ns instead of 70 to 100 ns, a bare Alt+key in 2 ns instead of 140 ns, and `ESC [ A` in 4 ns instead of 6.5 ns. The decoded events are unchanged.
 
