@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Windows input reported wrong mouse buttons while two were held. A console record carries the state of all buttons, and the mapper reported the highest-ranked held one instead of the one that changed. Right down, left down, left up, right up arrived as right, left, right, release, which is a right click that never happened, and a right click while the left button was held was reported as two more left presses. The mapper now compares each record with the previous one and reports the button that went down, or a release.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.

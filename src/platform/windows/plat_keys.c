@@ -207,8 +207,8 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
   return 0;
 }
 
-/* Pick the button key for a press/drag from the held-button bitmask, or
- * LT_KEY_MOUSE_RELEASE if no button is down. */
+/* Key for the first button in the bitmask, or LT_KEY_MOUSE_RELEASE if there is
+ * none. */
 static uint16_t lt__win_mouse_button(DWORD buttons) {
   if (buttons & FROM_LEFT_1ST_BUTTON_PRESSED)
     return LT_KEY_MOUSE_LEFT;
@@ -219,9 +219,21 @@ static uint16_t lt__win_mouse_button(DWORD buttons) {
   return LT_KEY_MOUSE_RELEASE;
 }
 
+/* A record carries all held buttons, not the one that changed. Returns the key
+ * for the change from `held` to `now`: the button that went down, else a
+ * release. Without a change (a release outside the window is never reported)
+ * the held button counts as pressed. */
+static uint16_t lt__win_mouse_change(DWORD held, DWORD now) {
+  if (held == now)
+    return lt__win_mouse_button(now);
+  return lt__win_mouse_button(now & ~held);
+}
+
 int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
-                        SHORT viewport_top, struct lt_event *ev) {
+                        SHORT viewport_top, DWORD *held, struct lt_event *ev) {
   DWORD flags = m->dwEventFlags;
+  DWORD before = *held;
+  *held = LOWORD(m->dwButtonState); /* the high word is the wheel delta */
 
   /* libterm has no horizontal-wheel key, so drop those records. */
   if (flags & MOUSE_HWHEELED)
@@ -235,10 +247,11 @@ int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
     /* High word of dwButtonState is a signed wheel delta: positive is up. */
     SHORT delta = (SHORT)HIWORD(m->dwButtonState);
     ev->key = (delta > 0) ? LT_KEY_MOUSE_WHEEL_UP : LT_KEY_MOUSE_WHEEL_DOWN;
+  } else if (flags & MOUSE_MOVED) {
+    ev->key = lt__win_mouse_button(*held); /* drag carries the held button */
+    ev->mod |= LT_MOD_MOTION;
   } else {
-    ev->key = lt__win_mouse_button(m->dwButtonState);
-    if (flags & MOUSE_MOVED)
-      ev->mod |= LT_MOD_MOTION; /* drag carries the held button in ev->key */
+    ev->key = lt__win_mouse_change(before, *held);
   }
 
   DWORD st = m->dwControlKeyState;
