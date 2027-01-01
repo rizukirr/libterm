@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Windows input lost Ctrl+Alt+letter and Ctrl plus a keypad operator. The console delivers `uChar = 0` for these keys, so no event was produced. The modern model now reports the letter in lowercase, or the keypad `+`, `-`, `*` and `/`, with the held modifiers, like POSIX with kitty. AltGr plus a letter that has no character on the layout still produces no event. Compat mode and keypad digits are unchanged.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.

@@ -159,5 +159,47 @@ int main(void) {
   assert(lt__win_key_event(&altgr2, 0xB2, 0, &ev) == 1);
   assert(ev.ch == 0xB2);
 
+  /* Ctrl+Alt+K, uChar 0: 'k' with CTRL and ALT, pressed and released. */
+  KEY_EVENT_RECORD cak =
+      mk('K', 0x25, 0, LEFT_CTRL_PRESSED | LEFT_ALT_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&cak, 0, 0, &ev) == 1);
+  assert(ev.ch == 'k' && ev.key == 0);
+  assert(ev.mod == (LT_MOD_CTRL | LT_MOD_ALT));
+  cak.bKeyDown = FALSE;
+  assert(lt__win_key_event(&cak, 0, 0, &ev) == 1);
+  assert(ev.ch == 'k' && ev.action == LT_KEY_RELEASE);
+
+  /* Ctrl+Alt+Shift+K, uChar 0: 'k' with all three modifiers. */
+  KEY_EVENT_RECORD cask =
+      mk('K', 0x25, 0, LEFT_CTRL_PRESSED | LEFT_ALT_PRESSED | SHIFT_PRESSED,
+         TRUE, 1);
+  assert(lt__win_key_event(&cask, 0, 0, &ev) == 1);
+  assert(ev.ch == 'k');
+  assert(ev.mod == (LT_MOD_CTRL | LT_MOD_ALT | LT_MOD_SHIFT));
+
+  /* AltGr+K without a character on the layout, uChar 0: no event. */
+  KEY_EVENT_RECORD agk =
+      mk('K', 0x25, 0, LEFT_CTRL_PRESSED | RIGHT_ALT_PRESSED, TRUE, 1);
+  assert(lt__win_key_event(&agk, 0, 0, &ev) == 0);
+
+  /* Letter with uChar 0 and no Ctrl, and Ctrl+Alt+K in compat mode: no
+   * event. */
+  KEY_EVENT_RECORD dead = mk('K', 0x25, 0, 0, TRUE, 1);
+  assert(lt__win_key_event(&dead, 0, 0, &ev) == 0);
+  cak.bKeyDown = TRUE;
+  assert(lt__win_key_event(&cak, 0, LT_INPUT_COMPAT, &ev) == 0);
+
+  /* Ctrl+keypad + - * /, uChar 0: the operator with CTRL. */
+  {
+    static const WORD vks[] = {VK_ADD, VK_SUBTRACT, VK_MULTIPLY, VK_DIVIDE};
+    static const char chars[] = "+-*/";
+    for (int i = 0; i < 4; i++) {
+      KEY_EVENT_RECORD op = mk(vks[i], 0, 0, LEFT_CTRL_PRESSED, TRUE, 1);
+      assert(lt__win_key_event(&op, 0, 0, &ev) == 1);
+      assert(ev.ch == (lt_uchar)chars[i] && ev.key == 0);
+      assert(ev.mod == LT_MOD_CTRL);
+    }
+  }
+
   return 0;
 }
