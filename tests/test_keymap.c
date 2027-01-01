@@ -46,6 +46,14 @@ int main(void) {
   assert(decode_ok("\x1bOP", 3, 0).key == LT_KEY_F1);
   assert(decode_ok("\x1bOS", 3, 0).key == LT_KEY_F4);
 
+  /* ESC [ P, Q, S (kitty, no modifier): F1, F2, F4. */
+  assert(decode_ok("\x1b[P", 3, 0).key == LT_KEY_F1);
+  assert(decode_ok("\x1b[Q", 3, 0).key == LT_KEY_F2);
+  assert(decode_ok("\x1b[S", 3, 0).key == LT_KEY_F4);
+  /* ESC [ R (not a kitty key form): no match. */
+  assert(lt__key_decode((const unsigned char *)"\x1b[R", 3, 0, &ev,
+                        &consumed) == LT__KEY_NOMATCH);
+
   /* F1-F4 with modifiers: CSI 1;<mod> P..S (xterm, Windows Terminal). */
   {
     struct lt_event e = decode_ok("\x1b[1;5P", 6, 0);

@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX input lost F1, F2 and F4 without a modifier on terminals with the kitty protocol. With the disambiguate flag on, kitty sends them as `ESC[P`, `ESC[Q` and `ESC[S`, because the protocol omits the parameters when they have their default values. The decoder accepted these letters only after a modifier parameter, so the key press arrived as an event with neither `key` nor `ch`. F3 is not affected, kitty sends it as `ESC[13~`.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.
