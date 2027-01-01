@@ -222,6 +222,42 @@ int main(void) {
     struct lt_event e = decode_ok("\x1b[57358u", 8, 0);
     assert(e.key == LT_KEY_CAPS_LOCK && e.ch == 0);
   }
+  /* Keypad Enter 57414: Enter. */
+  assert(decode_ok("\x1b[57414u", 8, 0).key == LT_KEY_ENTER);
+  /* Keypad navigation 57417..57426: the named keys, with modifiers. */
+  {
+    static const uint16_t want[] = {LT_KEY_ARROW_LEFT, LT_KEY_ARROW_RIGHT,
+                                    LT_KEY_ARROW_UP,   LT_KEY_ARROW_DOWN,
+                                    LT_KEY_PGUP,       LT_KEY_PGDN,
+                                    LT_KEY_HOME,       LT_KEY_END,
+                                    LT_KEY_INSERT,     LT_KEY_DELETE};
+    char s[] = "\x1b[57417;5u";
+    for (int i = 0; i < 10; i++) {
+      s[5] = (char)('0' + (417 + i) / 10 % 10);
+      s[6] = (char)('0' + (417 + i) % 10);
+      struct lt_event e = decode_ok(s, sizeof(s) - 1, 0);
+      assert(e.key == want[i] && e.ch == 0 && e.mod == LT_MOD_CTRL);
+    }
+  }
+  /* Keypad '+' 57413 with text '+': '+'. */
+  assert(decode_ok("\x1b[57413;1;43u", 13, 0).ch == '+');
+  /* Ctrl+keypad '+' 57413 without text: '+' with Ctrl. */
+  {
+    struct lt_event e = decode_ok("\x1b[57413;5u", 10, 0);
+    assert(e.ch == '+' && e.key == 0 && e.mod == LT_MOD_CTRL);
+  }
+  /* First and last keypad character, 57399 and 57416: '0' and ','. */
+  assert(decode_ok("\x1b[57399u", 8, 0).ch == '0');
+  assert(decode_ok("\x1b[57416u", 8, 0).ch == ',');
+  /* AltGr alone 57453 and F13 57376: consumed without an event. */
+  assert(lt__key_decode((const unsigned char *)"\x1b[57453u", 8, 0, &ev,
+                        &consumed) == LT__KEY_DISCARD);
+  assert(consumed == 8);
+  assert(lt__key_decode((const unsigned char *)"\x1b[57376;1:3u", 12, 0, &ev,
+                        &consumed) == LT__KEY_DISCARD);
+  assert(consumed == 12);
+  /* Private use text U+F8FF on a normal key: reported as typed. */
+  assert(decode_ok("\x1b[107;4;63743u", 14, 0).ch == 0xF8FF);
   /* Under report-all-keys, kitty sends Enter/Tab/Backspace/Esc as codepoints;
    * they must yield the SAME named keys as the control-byte path (consistency).
    */

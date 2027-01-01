@@ -740,7 +740,7 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
           }
 
           if (m == LT__KEY_DISCARD) {
-            /* Recognized bytes (a stray OSC reply) that yield no event. */
+            /* Recognized bytes (e.g. a stray OSC reply) that yield no event. */
             if (consumed < len) {
               memmove(seq, seq + consumed, len - consumed);
               len -= consumed;

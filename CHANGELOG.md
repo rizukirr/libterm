@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX input reported kitty functional keys as private use characters in `ch`. The kitty protocol numbers keys without a Unicode character from 57344 to 63743, and the decoder passed every code it did not know through as text, so keypad Enter typed U+E046, keypad Up typed U+E04B and AltGr pressed alone typed U+E06D. Keypad Enter and keypad navigation now report `LT_KEY_ENTER`, `LT_KEY_ARROW_UP` and so on, keypad digits and operators without associated text (for example with Ctrl held) report their character, and a functional key that has neither a name nor a character yields no event.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.
