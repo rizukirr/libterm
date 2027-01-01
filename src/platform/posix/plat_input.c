@@ -508,6 +508,8 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
     return false;
 
   int cb = num[0];
+  if (!lt__mouse_button_known(cb))
+    return false;
 
   /* Low two bits select the button. Bit 6 (64) promotes 0/1 to wheel
    * up/down. */
@@ -740,7 +742,7 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
           }
 
           if (m == LT__KEY_DISCARD) {
-            /* Recognized bytes (a stray OSC reply) that yield no event. */
+            /* Recognized bytes (e.g. a stray OSC reply) that yield no event. */
             if (consumed < len) {
               memmove(seq, seq + consumed, len - consumed);
               len -= consumed;

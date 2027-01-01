@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- POSIX input reported the horizontal wheel and the extra mouse buttons as other buttons. Only the low two bits of the SGR button code were read, so wheel left (66) arrived as a right click, wheel right (67) as a release and button 8 (128, often "back") as a left click. These codes have no `LT_KEY_MOUSE_*` and are now consumed without an event.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.

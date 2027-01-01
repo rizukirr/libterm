@@ -162,6 +162,8 @@ enum lt__key_match {
 enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
                                   int input_mode, struct lt_event *out,
                                   size_t *consumed);
+/* True when the SGR (1006) button code `cb` has an LT_KEY_MOUSE_*. */
+bool lt__mouse_button_known(int cb);
 
 /* ---- color-query reply parsing (shared/colorq.c) ----
  * Parse an OSC color-reply payload, the bytes between "ESC ]" and the BEL/ST

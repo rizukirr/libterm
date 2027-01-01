@@ -209,8 +209,16 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
   return LT__KEY_MATCH;
 }
 
-/* SGR (1006) mouse: ESC [ < Cb ; Cx ; Cy (M|m). Returns MATCH/PARTIAL/NOMATCH.
- * Only called when seq starts with ESC [ <. */
+/* xterm button codes: 66 and 67 are the horizontal wheel, and bit 7 (128)
+ * marks the extra buttons 8 to 11. Their low two bits look like the right
+ * button, a release or the left button. */
+bool lt__mouse_button_known(int cb) {
+  return !(cb & 128) && (cb & (64 | 2)) != (64 | 2);
+}
+
+/* SGR (1006) mouse: ESC [ < Cb ; Cx ; Cy (M|m). Returns MATCH/PARTIAL/NOMATCH,
+ * or DISCARD for a button without an LT_KEY_MOUSE_*. Only called when seq
+ * starts with ESC [ <. */
 static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
                                           struct lt_event *out,
                                           size_t *consumed) {
@@ -241,6 +249,10 @@ static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
 
   unsigned char final = seq[i];
   int cb = num[0];
+  if (!lt__mouse_button_known(cb)) {
+    *consumed = len;
+    return LT__KEY_DISCARD;
+  }
   switch (cb & 3) {
   case 0:
     out->key = (cb & 64) ? LT_KEY_MOUSE_WHEEL_UP : LT_KEY_MOUSE_LEFT;
