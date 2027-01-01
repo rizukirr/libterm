@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Fixed
+- On Windows, `lt_shutdown` left the console on code page 65001. `lt_init` switches the input and output code page to UTF-8, and code pages belong to the console, so the shell and every program started from it afterwards kept the changed value. Programs that write text in the OEM code page (850 on a German system) then showed wrong characters. Both code pages are now saved by `lt_init` and restored by `lt_shutdown`, and also when `lt_init` fails.
+
 ## [0.1.5] - 2026-12-26
 
 Bug-fix release for POSIX and Windows input and for MSVC builds. No function was added or removed, and the ABI is unchanged from 0.1.4. `lt_version()` returns `"0.1.5"`.
