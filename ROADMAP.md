@@ -18,7 +18,7 @@ Legend: `[x]` working · `[~]` partial / stubbed · `[ ]` not implemented · `[-
 | `tb_init_file` | `lt_init_file` | [x] | [-] | Opens `path` (`O_RDWR`) and inits against it. libterm owns and closes the fd on shutdown (unlike `lt_init_fd`). `LT_ERR_INIT_OPEN` if it can't open or isn't a tty (`lt_last_errno` carries the cause). Shares the POSIX open+own path with `lt__plat_init` (`/dev/tty`). Tested against a real pty device path in `tests/test_init_file.c`. Windows: returns `LT_ERR_INIT_OPEN` (path/fd init is POSIX-only) |
 | `tb_init_fd` | `lt_init_fd` | [x] | [-] | Inits against a caller-supplied tty fd (`isatty`-validated, **not** closed on shutdown, so the caller retains ownership). Mirrors termbox2's `tb_init_fd`. `lt_init` delegates to it via shared `lt__finish_init`. Windows: stub returns `LT_ERR_INIT_OPEN` (POSIX-only). Exercised headlessly by `tests/test_pty_lifecycle.c` |
 | `tb_init_rwfd` | `lt_init_rwfd` | [-] | [-] | **Intentional divergence.** libterm's POSIX layer is single-fd by design (input reads and output writes share one tty fd). Split read/write fds would thread a second fd through init/output/input for a use case (terminal over two different fds) that doesn't arise in practice. Use `lt_init_fd` / `lt_init_file` |
-| `tb_shutdown` | `lt_shutdown` | [x] | [x] | POSIX restores cursor visibility, leaves alt-screen, restores saved termios, tears down resize pipe/signal state, and closes tty fd. Windows leaves alt-screen (`\x1b[?1049l`) after cursor-show + flush, then restores both console modes |
+| `tb_shutdown` | `lt_shutdown` | [x] | [x] | POSIX restores cursor visibility, leaves alt-screen, restores saved termios, tears down resize pipe/signal state, and closes tty fd. Windows leaves alt-screen (`\x1b[?1049l`) after cursor-show + flush, then restores both console modes and both code pages |
 
 ### Screen geometry & rendering
 
@@ -202,7 +202,7 @@ A feature is listed here only if it has been observed working on a real terminal
 
 | Capability | POSIX | Windows |
 |---|---|---|
-| `lt_init` / `lt_shutdown` round-trip without leaking handles | [x] raw mode + alt-screen + SIGWINCH self-pipe lifecycle, auto-tested headlessly via `lt_init_fd` + `openpty` (`tests/test_pty_lifecycle.c`) | [x] saves and restores both console modes |
+| `lt_init` / `lt_shutdown` round-trip without leaking handles | [x] raw mode + alt-screen + SIGWINCH self-pipe lifecycle, auto-tested headlessly via `lt_init_fd` + `openpty` (`tests/test_pty_lifecycle.c`) | [x] saves and restores both console modes and both code pages |
 | Console size queried from kernel (not env) | [x] `ioctl(TIOCGWINSZ)` | [x] `csbi.srWindow`-based viewport size |
 | `lt_clear` zeroes the back buffer | [x] | [x] |
 | `lt_set_cell` writes a codepoint into the back buffer | [x] | [x] |
