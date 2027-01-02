@@ -4,7 +4,16 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+- `lt_present` lets the terminal scroll when a block of rows moved up or down, and paints only the rows that became visible. Scrolling a 200x60 screen of text by one line sends 621 bytes instead of 31,445 and takes about 40% less CPU time. It uses the scroll region, line feed and reverse index (`ESC [ t ; b r`, LF, `ESC M`), and applies to full-width rows only.
+
 ### Fixed
+- POSIX input lost F1, F2 and F4 without a modifier on terminals with the kitty protocol. With the disambiguate flag on, kitty sends them as `ESC[P`, `ESC[Q` and `ESC[S`, because the protocol omits the parameters when they have their default values. The decoder accepted these letters only after a modifier parameter, so the key press arrived as an event with neither `key` nor `ch`. F3 is not affected, kitty sends it as `ESC[13~`.
+- POSIX input reported kitty functional keys as private use characters in `ch`. The kitty protocol numbers keys without a Unicode character from 57344 to 63743, and the decoder passed every code it did not know through as text, so keypad Enter typed U+E046, keypad Up typed U+E04B and AltGr pressed alone typed U+E06D. Keypad Enter and keypad navigation now report `LT_KEY_ENTER`, `LT_KEY_ARROW_UP` and so on, keypad digits and operators without associated text (for example with Ctrl held) report their character, and a functional key that has neither a name nor a character yields no event.
+- `compat/termbox2.h` did not include `<errno.h>`, which `termbox2.h` does. Programs that compare `tb_last_errno()` with `EINTR`, such as termbox2's own `demo/keyboard.c`, failed to compile.
+- POSIX `lt_peek_event` restarted its full timeout after input that yields no event, such as a late color reply or a resize to the same size. A steady stream of such input, for example an ignored key held down, kept the call from returning. The timeout now covers the whole call.
+- POSIX input reported the horizontal wheel and the extra mouse buttons as other buttons. Only the low two bits of the SGR button code were read, so wheel left (66) arrived as a right click, wheel right (67) as a release and button 8 (128, often "back") as a left click. These codes have no `LT_KEY_MOUSE_*` and are now consumed without an event.
+- POSIX input turned a color reply into key presses when `lt_query_color` or `lt_is_dark_background` timed out while the reply was arriving. The bytes read before the deadline were dropped, so the rest no longer looked like a reply and was typed as text, for example `ffff/ffff`. An Esc pressed just before the deadline was lost the same way. The start of the sequence is now put back, so the rest of the reply is dropped and Esc is delivered.
 - Windows input lost Ctrl+Alt+letter and Ctrl plus a keypad operator. The console delivers `uChar = 0` for these keys, so no event was produced. The modern model now reports the letter in lowercase, or the keypad `+`, `-`, `*` and `/`, with the held modifiers, like POSIX with kitty. AltGr plus a letter that has no character on the layout still produces no event. Compat mode and keypad digits are unchanged.
 
 ## [0.1.5] - 2026-12-26

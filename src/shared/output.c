@@ -88,6 +88,10 @@ int lt_present(void) {
   lt__g.cur_x = -1;
   lt__g.cur_y = -1;
 
+  /* Changed rows still to be checked for a scroll. A few, so that a header
+   * that changes with every scroll does not hide it. */
+  int scroll_probes = force ? 0 : 4;
+
   size_t idx = 0;
   int mc = 0, rc = 0, rest = 0, run_len = 0, run_end = 0, skip = 0;
 
@@ -101,6 +105,7 @@ int lt_present(void) {
 #endif
 
     int x = 0;
+    bool probe = scroll_probes > 0;
     while (x < lt__g.width) {
       if (force) {
         /* Skip the diff entirely: emit the whole row as one run. */
@@ -114,6 +119,19 @@ int lt_present(void) {
       x += skip;
       if (x >= lt__g.width)
         break;
+
+      if (probe) {
+        probe = false;
+        scroll_probes--;
+        bool scrolled;
+        rc = lt__scroll_try(y, x, &scrolled);
+        if (rc != LT_OK)
+          return lt__present_abort(rc);
+        if (scrolled) {
+          x = 0; /* the front buffer moved: diff this row again */
+          continue;
+        }
+      }
 
       idx = (size_t)(y * lt__g.width + x);
 
