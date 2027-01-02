@@ -107,8 +107,10 @@ _Static_assert(LT_KEY_F5 == LT_KEY_F1 - 4, "F1-F5 are consecutive");
 
 /* Fixed, non-parametric sequences: ESC [ or ESC O and one final (xterm,
  * SS3, rxvt Shift+arrow ESC [ a and Ctrl+arrow ESC O a), and the Linux
- * console's ESC [ [ A..E for F1-F5. CSI P..S is F1-F4 only with a modifier
- * parameter. Returns MATCH, PARTIAL (a strict prefix of one) or NOMATCH. */
+ * console's ESC [ [ A..E for F1-F5. CSI P, Q and S are F1, F2 and F4 from the
+ * kitty protocol, which omits the parameters of an unmodified press. CSI R is
+ * no key there, it collides with the cursor position report. Returns MATCH,
+ * PARTIAL (a strict prefix of one) or NOMATCH. */
 static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
                                           struct lt_event *out,
                                           size_t *consumed) {
@@ -127,7 +129,7 @@ static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
       key = LT_KEY_BACK_TAB;
     } else if (csi && f == '[') {
       return LT__KEY_PARTIAL;
-    } else if (!csi || f < 'P' || f > 'S') {
+    } else if (!csi || f != 'R') {
       key = lt__km_letter_key(f);
     }
   } else if (len == 4 && seq[1] == '[' && seq[2] == '[' && f >= 'A' &&
