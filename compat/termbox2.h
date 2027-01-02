@@ -35,6 +35,7 @@
 
 #include "libterm/libterm.h"
 
+#include <errno.h>  /* termbox2.h includes it, callers test for EINTR */
 #include <stdlib.h> /* for the tb_malloc/realloc/free aliases */
 
 /* ---- types: alias the struct TAGS (a typedef would leave `struct tb_cell`

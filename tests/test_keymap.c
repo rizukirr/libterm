@@ -46,6 +46,30 @@ int main(void) {
   assert(decode_ok("\x1bOP", 3, 0).key == LT_KEY_F1);
   assert(decode_ok("\x1bOS", 3, 0).key == LT_KEY_F4);
 
+  /* ESC [ P, Q, S (kitty, no modifier): F1, F2, F4. */
+  assert(decode_ok("\x1b[P", 3, 0).key == LT_KEY_F1);
+  assert(decode_ok("\x1b[Q", 3, 0).key == LT_KEY_F2);
+  assert(decode_ok("\x1b[S", 3, 0).key == LT_KEY_F4);
+  /* ESC [ R (not a kitty key form): no match. */
+  assert(lt__key_decode((const unsigned char *)"\x1b[R", 3, 0, &ev,
+                        &consumed) == LT__KEY_NOMATCH);
+
+  /* Horizontal wheel 66 and 67, 70 with Shift, buttons 8 and 9 (128, 129),
+   * pressed and released, and codes past the last button (256, 10000000):
+   * consumed without an event. */
+  {
+    static const char *const seqs[] = {"\x1b[<66;5;5M",  "\x1b[<67;5;5M",
+                                       "\x1b[<70;5;5M",  "\x1b[<128;5;5M",
+                                       "\x1b[<128;5;5m", "\x1b[<129;5;5M",
+                                       "\x1b[<256;5;5M", "\x1b[<10000000;5;5M"};
+    for (size_t i = 0; i < sizeof(seqs) / sizeof(seqs[0]); i++) {
+      size_t n = strlen(seqs[i]);
+      assert(lt__key_decode((const unsigned char *)seqs[i], n, 0, &ev,
+                            &consumed) == LT__KEY_DISCARD);
+      assert(consumed == n);
+    }
+  }
+
   /* F1-F4 with modifiers: CSI 1;<mod> P..S (xterm, Windows Terminal). */
   {
     struct lt_event e = decode_ok("\x1b[1;5P", 6, 0);
@@ -222,6 +246,42 @@ int main(void) {
     struct lt_event e = decode_ok("\x1b[57358u", 8, 0);
     assert(e.key == LT_KEY_CAPS_LOCK && e.ch == 0);
   }
+  /* Keypad Enter 57414: Enter. */
+  assert(decode_ok("\x1b[57414u", 8, 0).key == LT_KEY_ENTER);
+  /* Keypad navigation 57417..57426: the named keys, with modifiers. */
+  {
+    static const uint16_t want[] = {LT_KEY_ARROW_LEFT, LT_KEY_ARROW_RIGHT,
+                                    LT_KEY_ARROW_UP,   LT_KEY_ARROW_DOWN,
+                                    LT_KEY_PGUP,       LT_KEY_PGDN,
+                                    LT_KEY_HOME,       LT_KEY_END,
+                                    LT_KEY_INSERT,     LT_KEY_DELETE};
+    char s[] = "\x1b[57417;5u";
+    for (int i = 0; i < 10; i++) {
+      s[5] = (char)('0' + (417 + i) / 10 % 10);
+      s[6] = (char)('0' + (417 + i) % 10);
+      struct lt_event e = decode_ok(s, sizeof(s) - 1, 0);
+      assert(e.key == want[i] && e.ch == 0 && e.mod == LT_MOD_CTRL);
+    }
+  }
+  /* Keypad '+' 57413 with text '+': '+'. */
+  assert(decode_ok("\x1b[57413;1;43u", 13, 0).ch == '+');
+  /* Ctrl+keypad '+' 57413 without text: '+' with Ctrl. */
+  {
+    struct lt_event e = decode_ok("\x1b[57413;5u", 10, 0);
+    assert(e.ch == '+' && e.key == 0 && e.mod == LT_MOD_CTRL);
+  }
+  /* First and last keypad character, 57399 and 57416: '0' and ','. */
+  assert(decode_ok("\x1b[57399u", 8, 0).ch == '0');
+  assert(decode_ok("\x1b[57416u", 8, 0).ch == ',');
+  /* AltGr alone 57453 and F13 57376: consumed without an event. */
+  assert(lt__key_decode((const unsigned char *)"\x1b[57453u", 8, 0, &ev,
+                        &consumed) == LT__KEY_DISCARD);
+  assert(consumed == 8);
+  assert(lt__key_decode((const unsigned char *)"\x1b[57376;1:3u", 12, 0, &ev,
+                        &consumed) == LT__KEY_DISCARD);
+  assert(consumed == 12);
+  /* Private use text U+F8FF on a normal key: reported as typed. */
+  assert(decode_ok("\x1b[107;4;63743u", 14, 0).ch == 0xF8FF);
   /* Under report-all-keys, kitty sends Enter/Tab/Backspace/Esc as codepoints;
    * they must yield the SAME named keys as the control-byte path (consistency).
    */

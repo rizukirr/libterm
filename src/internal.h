@@ -147,6 +147,13 @@ int lt__emit_sgr(lt_attr fg, lt_attr bg, lt_attr attrs);
  * for spans containing a grapheme cluster. Returns LT_OK or a write error. */
 int lt__render_run(const struct lt_cell *cells, int count);
 
+/* ---- scroll detection (shared/scroll.c) ----
+ * Called on a row whose cell x is the first to differ from the front buffer. If
+ * a block of rows starting at `top` moved up or down and letting the terminal
+ * scroll saves output, emit the scroll, apply it to the front buffer, mark the
+ * block dirty and set *scrolled. Returns LT_OK or a write error. */
+int lt__scroll_try(int top, int x, bool *scrolled);
+
 /* ---- key sequence decoding (shared/keymap.c) ----
  * Pure: no globals, no I/O, no syscalls. Interprets a byte sequence already
  * read from the terminal into an lt_event. `input_mode` is the LT_INPUT_*
@@ -162,6 +169,8 @@ enum lt__key_match {
 enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
                                   int input_mode, struct lt_event *out,
                                   size_t *consumed);
+/* True when the SGR (1006) button code `cb` has an LT_KEY_MOUSE_*. */
+bool lt__mouse_button_known(int cb);
 
 /* ---- color-query reply parsing (shared/colorq.c) ----
  * Parse an OSC color-reply payload, the bytes between "ESC ]" and the BEL/ST
