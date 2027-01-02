@@ -124,19 +124,28 @@ static void run_mouse_sgr(void) {
     const unsigned char s[] = "\x1b[<0;12M"; /* only two fields */
     expect_not_mouse(s, sizeof(s) - 1);
   }
+  /* Horizontal wheel 66 and button 8 (128): no LT_KEY_MOUSE_*, rejected. */
+  {
+    const unsigned char s[] = "\x1b[<66;5;5M";
+    expect_not_mouse(s, sizeof(s) - 1);
+  }
+  {
+    const unsigned char s[] = "\x1b[<128;5;5M";
+    expect_not_mouse(s, sizeof(s) - 1);
+  }
   {
     const unsigned char s[] = "\x1b[A"; /* arrow-up, not a mouse report */
     expect_not_mouse(s, sizeof(s) - 1);
   }
   /* Overflow guard: a field with far more digits than INT_MAX must not trigger
-   * signed-integer overflow (UB). It still parses as a mouse event (saturated),
-   * which is fine — the point is that it must not invoke UB. */
+   * signed-integer overflow (UB). The saturated button code names no button, so
+   * the report is rejected. */
   {
     const unsigned char s[] = "\x1b[<99999999999999999999;1;1M";
     struct lt_event ev;
     memset(&ev, 0, sizeof(ev));
     assert(lt__posix_parse_esc_seq(s, sizeof(s) - 1, &ev) == LT_OK);
-    assert(ev.type == LT_EVENT_MOUSE);
+    assert(ev.type != LT_EVENT_MOUSE);
   }
 }
 

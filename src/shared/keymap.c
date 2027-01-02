@@ -107,8 +107,10 @@ _Static_assert(LT_KEY_F5 == LT_KEY_F1 - 4, "F1-F5 are consecutive");
 
 /* Fixed, non-parametric sequences: ESC [ or ESC O and one final (xterm,
  * SS3, rxvt Shift+arrow ESC [ a and Ctrl+arrow ESC O a), and the Linux
- * console's ESC [ [ A..E for F1-F5. CSI P..S is F1-F4 only with a modifier
- * parameter. Returns MATCH, PARTIAL (a strict prefix of one) or NOMATCH. */
+ * console's ESC [ [ A..E for F1-F5. CSI P, Q and S are F1, F2 and F4 from the
+ * kitty protocol, which omits the parameters of an unmodified press. CSI R is
+ * no key there, it collides with the cursor position report. Returns MATCH,
+ * PARTIAL (a strict prefix of one) or NOMATCH. */
 static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
                                           struct lt_event *out,
                                           size_t *consumed) {
@@ -127,7 +129,7 @@ static enum lt__key_match lt__match_fixed(const unsigned char *seq, size_t len,
       key = LT_KEY_BACK_TAB;
     } else if (csi && f == '[') {
       return LT__KEY_PARTIAL;
-    } else if (!csi || f < 'P' || f > 'S') {
+    } else if (!csi || f != 'R') {
       key = lt__km_letter_key(f);
     }
   } else if (len == 4 && seq[1] == '[' && seq[2] == '[' && f >= 'A' &&
@@ -209,8 +211,16 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
   return LT__KEY_MATCH;
 }
 
-/* SGR (1006) mouse: ESC [ < Cb ; Cx ; Cy (M|m). Returns MATCH/PARTIAL/NOMATCH.
- * Only called when seq starts with ESC [ <. */
+/* xterm button codes: 66 and 67 are the horizontal wheel, and 128 and up are
+ * the extra buttons 8 to 11 or no button at all. Their low two bits look like
+ * an ordinary button or a release. */
+bool lt__mouse_button_known(int cb) {
+  return cb < 128 && (cb & (64 | 2)) != (64 | 2);
+}
+
+/* SGR (1006) mouse: ESC [ < Cb ; Cx ; Cy (M|m). Returns MATCH/PARTIAL/NOMATCH,
+ * or DISCARD for a button without an LT_KEY_MOUSE_*. Only called when seq
+ * starts with ESC [ <. */
 static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
                                           struct lt_event *out,
                                           size_t *consumed) {
@@ -241,6 +251,10 @@ static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
 
   unsigned char final = seq[i];
   int cb = num[0];
+  if (!lt__mouse_button_known(cb)) {
+    *consumed = len;
+    return LT__KEY_DISCARD;
+  }
   switch (cb & 3) {
   case 0:
     out->key = (cb & 64) ? LT_KEY_MOUSE_WHEEL_UP : LT_KEY_MOUSE_LEFT;
@@ -276,10 +290,13 @@ static enum lt__key_match lt__match_mouse(const unsigned char *seq, size_t len,
   return LT__KEY_MATCH;
 }
 
-/* Map a kitty functional key code to an LT_KEY_*, or 0 if it is a normal
- * codepoint that should be reported via ch. Only the bare-modifier codes and a
- * few are mapped here. Functional navigation keys are reported through the
- * legacy tables since terminals also send those forms. */
+/* kitty numbers keys without a Unicode character in the private use area. */
+#define LT__KM_KITTY_FIRST 57344
+#define LT__KM_KITTY_LAST 63743
+
+/* Map a kitty functional key code to an LT_KEY_*, or 0 if none fits. Covers the
+ * bare modifiers, Caps Lock, and Enter and navigation on the keypad. The main
+ * navigation keys keep their legacy forms and are decoded there. */
 static uint16_t lt__km_kitty_functional(int code) {
   switch (code) {
   case 57441:
@@ -300,9 +317,43 @@ static uint16_t lt__km_kitty_functional(int code) {
     return LT_KEY_RIGHT_SUPER;
   case 57358:
     return LT_KEY_CAPS_LOCK;
+  case 57414:
+    return LT_KEY_ENTER;
+  case 57417:
+    return LT_KEY_ARROW_LEFT;
+  case 57418:
+    return LT_KEY_ARROW_RIGHT;
+  case 57419:
+    return LT_KEY_ARROW_UP;
+  case 57420:
+    return LT_KEY_ARROW_DOWN;
+  case 57421:
+    return LT_KEY_PGUP;
+  case 57422:
+    return LT_KEY_PGDN;
+  case 57423:
+    return LT_KEY_HOME;
+  case 57424:
+    return LT_KEY_END;
+  case 57425:
+    return LT_KEY_INSERT;
+  case 57426:
+    return LT_KEY_DELETE;
   default:
     return 0;
   }
+}
+
+/* Character for a key code that came without associated text, or 0 if the key
+ * has none. Of the functional keys only keypad digits and operators (57399 to
+ * 57416) stand for a character. */
+static lt_uchar lt__km_kitty_char(int code) {
+  static const char keypad[] = "0123456789./*-+\r=,";
+  if (code < LT__KM_KITTY_FIRST || code > LT__KM_KITTY_LAST)
+    return (lt_uchar)code;
+  if (code >= 57399 && code <= 57416)
+    return (lt_uchar)keypad[code - 57399];
+  return 0;
 }
 
 /* Named key for a control codepoint, or 0 if none. Shared by the control-byte
@@ -333,7 +384,8 @@ static uint16_t lt__named_control_key(uint32_t cp) {
  * the keystroke actually typed (Shift+j -> 'J', Caps Lock included), which the
  * primary code alone loses. It wins over the base code for `ch` so the kitty
  * path reports the same character a legacy terminal or the Win32 console
- * would. Returns MATCH/PARTIAL/NOMATCH. Called when seq starts ESC [ <digit>.
+ * would. Returns MATCH/PARTIAL/NOMATCH, or DISCARD for a functional key with
+ * neither a name nor a character. Called when seq starts ESC [ <digit>.
  */
 static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
                                             size_t len, struct lt_event *out,
@@ -374,6 +426,7 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
   if (i + 1 != len || !seen_code)
     return LT__KEY_NOMATCH;
 
+  *consumed = len;
   out->type = LT_EVENT_KEY;
   out->mod = lt__km_mods(mods);
   out->action = lt__km_action(event);
@@ -381,9 +434,9 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
   /* A bare-modifier functional code, or a named control codepoint that kitty
    * reports as 13/9/127/27 under report-all-keys, maps to the same LT_KEY_* the
    * control-byte path produces, so Enter is Enter however it was encoded. */
-  uint16_t fkey = lt__km_kitty_functional(code);
-  if (!fkey)
-    fkey = lt__named_control_key((uint32_t)code);
+  uint16_t fkey = (code >= LT__KM_KITTY_FIRST)
+                      ? lt__km_kitty_functional(code)
+                      : lt__named_control_key((uint32_t)code);
   if (fkey != 0) {
     out->key = fkey;
     out->ch = 0;
@@ -392,9 +445,10 @@ static enum lt__key_match lt__match_kitty_u(const unsigned char *seq,
     /* Prefer the associated text (layout-translated: Shift+j -> 'J') over the
      * base codepoint. Fall back when the terminal sent none (no text flag
      * negotiated, or a release event, which carries no text). */
-    out->ch = (text != 0) ? (lt_uchar)text : (lt_uchar)code;
+    out->ch = (text != 0) ? (lt_uchar)text : lt__km_kitty_char(code);
+    if (out->ch == 0)
+      return LT__KEY_DISCARD;
   }
-  *consumed = len;
   return LT__KEY_MATCH;
 }
 

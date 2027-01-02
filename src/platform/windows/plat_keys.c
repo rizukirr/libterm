@@ -87,6 +87,29 @@ static lt_uchar lt__win_non_ascii_base_char(WORD vk) {
   return (lt_uchar)m;
 }
 
+/* Character of a letter key (lowercase) or a keypad operator, or 0. */
+static lt_uchar lt__win_chord_char(WORD vk) {
+  if (vk >= 'A' && vk <= 'Z')
+    return (lt_uchar)(vk + 0x20);
+  switch (vk) {
+  case VK_ADD:
+    return '+';
+  case VK_SUBTRACT:
+    return '-';
+  case VK_MULTIPLY:
+    return '*';
+  case VK_DIVIDE:
+    return '/';
+  default:
+    return 0;
+  }
+}
+
+/* True for the Ctrl+Alt the console reports while AltGr is held. */
+static bool lt__win_is_altgr(DWORD st) {
+  return (st & RIGHT_ALT_PRESSED) && (st & LEFT_CTRL_PRESSED);
+}
+
 int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
                       struct lt_event *ev) {
   bool compat = (input_mode & LT_INPUT_COMPAT) != 0;
@@ -161,6 +184,18 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
     ev->key = 0;
     /* ev->mod already carries CTRL (+ SHIFT/ALT) from the control-key state. */
     return 1;
+  }
+
+  /* Ctrl+Alt+letter and Ctrl+keypad operator, modern model: the console sends
+   * uChar = 0, so take the character from the VK. AltGr plus a key without a
+   * character on the layout stays silent. */
+  if (!compat && cp == 0 && (st & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) &&
+      !lt__win_is_altgr(st)) {
+    lt_uchar c = lt__win_chord_char(k->wVirtualKeyCode);
+    if (c) {
+      ev->ch = c;
+      return 1;
+    }
   }
 
   /* Ctrl+digit, modern model: the console sends uChar = 0 or a control byte

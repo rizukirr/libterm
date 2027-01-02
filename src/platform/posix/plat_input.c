@@ -508,6 +508,8 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
     return false;
 
   int cb = num[0];
+  if (!lt__mouse_button_known(cb))
+    return false;
 
   /* Low two bits select the button. Bit 6 (64) promotes 0/1 to wheel
    * up/down. */
@@ -654,6 +656,12 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
   struct timeval tv;
   struct timeval *tv_ptr = NULL;
 
+  /* Input that yields no event re-enters the wait. A held key with no event
+   * repeats faster than most timeouts, so only the time left is waited for. */
+  long long deadline = timeout_ms > 0 ? lt__posix_now_ms() + timeout_ms : 0;
+  int wait_ms = timeout_ms;
+  bool waited = false;
+
   while (true) {
     memset(ev, 0, sizeof(*ev));
 
@@ -667,6 +675,14 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
       ch = (lt_uchar)pb;
       n = 1;
     } else {
+      if (waited && timeout_ms > 0) {
+        long long left = deadline - lt__posix_now_ms();
+        if (left <= 0)
+          return LT_ERR_NO_EVENT;
+        wait_ms = (int)left;
+      }
+      waited = true;
+
       fd_set rfds;
       FD_ZERO(&rfds);
       FD_SET(ttyfd, &rfds);
@@ -676,9 +692,9 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
       memset(&tv, 0, sizeof(tv));
       tv_ptr = NULL;
 
-      if (timeout_ms >= 0) {
-        tv.tv_sec = timeout_ms / 1000;
-        tv.tv_usec = (timeout_ms % 1000) * 1000;
+      if (wait_ms >= 0) {
+        tv.tv_sec = wait_ms / 1000;
+        tv.tv_usec = (wait_ms % 1000) * 1000;
         tv_ptr = &tv;
       }
 
@@ -740,7 +756,7 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
           }
 
           if (m == LT__KEY_DISCARD) {
-            /* Recognized bytes (a stray OSC reply) that yield no event. */
+            /* Recognized bytes (e.g. a stray OSC reply) that yield no event. */
             if (consumed < len) {
               memmove(seq, seq + consumed, len - consumed);
               len -= consumed;
@@ -888,7 +904,7 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
   for (;;) {
     long long remaining = deadline - lt__posix_now_ms();
     if (remaining <= 0)
-      return LT_ERR_NO_EVENT;
+      break;
 
     fd_set rfds;
     FD_ZERO(&rfds);
@@ -903,7 +919,7 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
       return LT_ERR_POLL;
     }
     if (src == 0)
-      return LT_ERR_NO_EVENT;
+      break;
 
     unsigned char b;
     ssize_t n = read(ttyfd, &b, 1);
@@ -965,4 +981,16 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
       /* wrong number / malformed / overlong: keep waiting for the deadline */
     }
   }
+
+  /* Deadline passed inside an escape sequence. Put its prefix back so the
+   * decoder joins it with the bytes still to come: it drops an OSC reply whole
+   * and reports a lone ESC as the Esc key. The payload read so far is not
+   * needed for that. */
+  if (st != SCAN)
+    lt__posix_pushback_push(0x1b);
+  if (st == COLLECT || st == COLLECT_ESC)
+    lt__posix_pushback_push(']');
+  if (st == COLLECT_ESC)
+    lt__posix_pushback_push(0x1b);
+  return LT_ERR_NO_EVENT;
 }

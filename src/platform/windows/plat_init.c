@@ -16,10 +16,23 @@ static HANDLE lt__win_in = INVALID_HANDLE_VALUE;
 static HANDLE lt__win_out = INVALID_HANDLE_VALUE;
 static DWORD lt__win_in_mode_orig = 0;
 static DWORD lt__win_out_mode_orig = 0;
+static UINT lt__win_in_cp_orig = 0;
+static UINT lt__win_out_cp_orig = 0;
 static int lt__win_modes_saved = 0;
 
 static int lt__win_is_bad_handle(HANDLE h) {
   return h == NULL || h == INVALID_HANDLE_VALUE;
+}
+
+/* Undo what lt__plat_init changed on the console. The code pages belong to the
+ * console, so they outlive the process. */
+static void lt__win_restore_console(void) {
+  (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
+  (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
+  if (lt__win_in_cp_orig != 0)
+    (void)SetConsoleCP(lt__win_in_cp_orig);
+  if (lt__win_out_cp_orig != 0)
+    (void)SetConsoleOutputCP(lt__win_out_cp_orig);
 }
 
 /* A child process can switch ENABLE_PROCESSED_INPUT back on. The console then
@@ -86,29 +99,28 @@ int lt__plat_init(void) {
     return LT_ERR_INIT_OPEN;
   }
 
+  lt__win_in_cp_orig = GetConsoleCP();
+  lt__win_out_cp_orig = GetConsoleOutputCP();
   (void)SetConsoleCP(CP_UTF8);
   (void)SetConsoleOutputCP(CP_UTF8);
 
   static const char enter_alt[] = "\x1b[?1049h";
   int rc = lt__plat_write(enter_alt, sizeof(enter_alt) - 1);
   if (rc != LT_OK) {
-    (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
-    (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
+    lt__win_restore_console();
     return LT_ERR_INIT_OPEN;
   }
 
   /* Cursor hidden by default (termbox2 parity). lt_set_cursor shows it. */
   rc = lt__plat_hide_cursor();
   if (rc != LT_OK) {
-    (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
-    (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
+    lt__win_restore_console();
     return LT_ERR_INIT_OPEN;
   }
 
   rc = lt__plat_flush();
   if (rc != LT_OK) {
-    (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
-    (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
+    lt__win_restore_console();
     return LT_ERR_INIT_OPEN;
   }
 
@@ -143,14 +155,15 @@ int lt__plat_shutdown(void) {
     static const char leave_alt[] = "\x1b[?1049l";
     (void)lt__plat_write(leave_alt, sizeof(leave_alt) - 1);
     (void)lt__plat_flush();
-    (void)SetConsoleMode(lt__win_in, lt__win_in_mode_orig);
-    (void)SetConsoleMode(lt__win_out, lt__win_out_mode_orig);
+    lt__win_restore_console();
   }
 
   lt__win_in = INVALID_HANDLE_VALUE;
   lt__win_out = INVALID_HANDLE_VALUE;
   lt__win_in_mode_orig = 0;
   lt__win_out_mode_orig = 0;
+  lt__win_in_cp_orig = 0;
+  lt__win_out_cp_orig = 0;
   lt__win_modes_saved = 0;
   ReleaseSRWLockExclusive(&lt__win_ctrl_lock);
   return LT_OK;
