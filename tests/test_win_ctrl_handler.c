@@ -1,5 +1,6 @@
-/* White-box test for the Windows console control handler: plat_init.c is
- * compiled in with the console calls stubbed, so no console is needed. */
+/* White-box test for the Windows console control handler and for restoring the
+ * console: plat_init.c is compiled in with the console calls stubbed, so no
+ * console is needed. */
 #include "libterm/libterm.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -50,14 +51,22 @@ static BOOL WINAPI stub_write_console_input(HANDLE h, const INPUT_RECORD *rec,
   *written = 1;
   return TRUE;
 }
-static BOOL WINAPI stub_set_cp(UINT cp) {
-  (void)cp;
+static UINT in_cp = 850, out_cp = 437;
+static UINT WINAPI stub_get_in_cp(void) { return in_cp; }
+static UINT WINAPI stub_get_out_cp(void) { return out_cp; }
+static BOOL WINAPI stub_set_in_cp(UINT cp) {
+  in_cp = cp;
   return TRUE;
 }
+static BOOL WINAPI stub_set_out_cp(UINT cp) {
+  out_cp = cp;
+  return TRUE;
+}
+static int write_rc = LT_OK;
 static int stub_ok_write(const char *b, size_t n) {
   (void)b;
   (void)n;
-  return LT_OK;
+  return write_rc;
 }
 static int stub_ok(void) { return LT_OK; }
 
@@ -66,8 +75,10 @@ static int stub_ok(void) { return LT_OK; }
 #define GetConsoleMode stub_get_console_mode
 #define SetConsoleMode stub_set_console_mode
 #define WriteConsoleInputW stub_write_console_input
-#define SetConsoleCP stub_set_cp
-#define SetConsoleOutputCP stub_set_cp
+#define GetConsoleCP stub_get_in_cp
+#define GetConsoleOutputCP stub_get_out_cp
+#define SetConsoleCP stub_set_in_cp
+#define SetConsoleOutputCP stub_set_out_cp
 #define lt__plat_write stub_ok_write
 #define lt__plat_flush stub_ok
 #define lt__plat_hide_cursor stub_ok
@@ -125,5 +136,17 @@ int main(void) {
   assert(add_calls == 2);
   assert(lt__plat_shutdown() == LT_OK);
   assert(remove_calls == 2);
+
+  /* Code pages 850 and 437: UTF-8 while running, restored by shutdown. */
+  assert(lt__plat_init() == LT_OK);
+  assert(in_cp == CP_UTF8 && out_cp == CP_UTF8);
+  assert(lt__plat_shutdown() == LT_OK);
+  assert(in_cp == 850 && out_cp == 437);
+
+  /* Init fails at the first write: modes and code pages restored. */
+  write_rc = LT_ERR;
+  assert(lt__plat_init() == LT_ERR_INIT_OPEN);
+  assert(in_mode == orig_mode);
+  assert(in_cp == 850 && out_cp == 437);
   return 0;
 }
