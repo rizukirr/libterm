@@ -2,7 +2,9 @@
  * (lt__win_mouse_event). Hand-built MOUSE_EVENT_RECORD structs, no console I/O.
  * Parity target: the POSIX SGR-1006 mapping (button in ev->key, 0-based coords,
  * shift/ctrl/alt/motion mods). */
+#include "internal.h"
 #include "libterm/libterm.h"
+#include "platform.h"
 #include "platform/windows/win_internal.h"
 
 #include <assert.h>
@@ -23,13 +25,13 @@ static MOUSE_EVENT_RECORD mk(SHORT x, SHORT y, DWORD buttons, DWORD flags,
 /* Map one record with no button held before it. */
 static int map1(const MOUSE_EVENT_RECORD *m, SHORT left, SHORT top,
                 struct lt_event *ev) {
-  DWORD held = 0;
+  uint32_t held = 0;
   return lt__win_mouse_event(m, left, top, &held, ev);
 }
 
 /* Feed a run of button states and check the reported keys. */
 static void expect_keys(const DWORD *states, const uint16_t *want, int n) {
-  DWORD held = 0;
+  uint32_t held = 0;
   struct lt_event ev;
   for (int i = 0; i < n; i++) {
     MOUSE_EVENT_RECORD m = mk(1, 1, states[i], 0, 0);
@@ -119,7 +121,7 @@ int main(void) {
 
   /* Wheel up with the left button held, then left up: wheel, release. */
   {
-    DWORD held = FROM_LEFT_1ST_BUTTON_PRESSED;
+    uint32_t held = FROM_LEFT_1ST_BUTTON_PRESSED;
     MOUSE_EVENT_RECORD w =
         mk(0, 0, (DWORD)(120 << 16) | FROM_LEFT_1ST_BUTTON_PRESSED,
            MOUSE_WHEELED, 0);
@@ -129,6 +131,32 @@ int main(void) {
     assert(lt__win_mouse_event(&rel, 0, 0, &held, &ev) == 1);
     assert(ev.key == LT_KEY_MOUSE_RELEASE);
   }
+
+  /* Button 4 down and up while left is held, and on its own: dropped. The left
+   * release after it still arrives. */
+  {
+    const DWORD l = FROM_LEFT_1ST_BUTTON_PRESSED;
+    const DWORD x = FROM_LEFT_3RD_BUTTON_PRESSED;
+    uint32_t held = l;
+    MOUSE_EVENT_RECORD down = mk(1, 1, l | x, 0, 0);
+    MOUSE_EVENT_RECORD up = mk(1, 1, l, 0, 0);
+    assert(lt__win_mouse_event(&down, 0, 0, &held, &ev) == 0);
+    assert(lt__win_mouse_event(&up, 0, 0, &held, &ev) == 0);
+    assert(lt__win_mouse_event(&rel, 0, 0, &held, &ev) == 1);
+    assert(ev.key == LT_KEY_MOUSE_RELEASE);
+    MOUSE_EVENT_RECORD alone = mk(1, 1, x, 0, 0);
+    assert(map1(&alone, 0, 0, &ev) == 0);
+  }
+
+  /* Left and right held when mouse input is turned off, or at shutdown: the
+   * held state is cleared. */
+  lt__g.mouse_held = 3;
+  assert(lt__plat_set_mouse(0) == LT_OK);
+  assert(lt__g.mouse_held == 0);
+  lt__g.mouse_held = 3;
+  lt__g.initialized = true;
+  (void)lt_shutdown();
+  assert(lt__g.mouse_held == 0);
 
   return 0;
 }

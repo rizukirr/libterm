@@ -85,6 +85,7 @@ int lt_shutdown(void) {
   lt__g.cur_fg = 0xFFFFFFFF;
   lt__g.cur_bg = 0xFFFFFFFF;
   lt__g.cur_attrs = 0xFFFFFFFF;
+  lt__g.mouse_held = 0;
   lt__g.initialized = 0;
   return rc;
 }

@@ -258,20 +258,30 @@ static uint16_t lt__win_mouse_button(DWORD buttons) {
  * for the change from `held` to `now`: the button that went down, else a
  * release. Without a change (a release outside the window is never reported)
  * the held button counts as pressed. */
-static uint16_t lt__win_mouse_change(DWORD held, DWORD now) {
+static uint16_t lt__win_mouse_change(uint32_t held, uint32_t now) {
   if (held == now)
     return lt__win_mouse_button(now);
   return lt__win_mouse_button(now & ~held);
 }
 
 int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
-                        SHORT viewport_top, DWORD *held, struct lt_event *ev) {
+                        SHORT viewport_top, uint32_t *held,
+                        struct lt_event *ev) {
   DWORD flags = m->dwEventFlags;
-  DWORD before = *held;
+  uint32_t before = *held;
   *held = LOWORD(m->dwButtonState); /* the high word is the wheel delta */
 
   /* libterm has no horizontal-wheel key, so drop those records. */
   if (flags & MOUSE_HWHEELED)
+    return 0;
+
+  /* A click of a button past the third has no LT_KEY_MOUSE_*. Reported as a
+   * release, it would end a drag with another button. */
+  const DWORD known = FROM_LEFT_1ST_BUTTON_PRESSED | RIGHTMOST_BUTTON_PRESSED |
+                      FROM_LEFT_2ND_BUTTON_PRESSED;
+  DWORD changed = before ^ *held;
+  if (!(flags & (MOUSE_WHEELED | MOUSE_MOVED)) && changed != 0 &&
+      !(changed & known))
     return 0;
 
   memset(ev, 0, sizeof(*ev));

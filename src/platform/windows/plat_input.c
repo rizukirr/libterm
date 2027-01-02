@@ -6,7 +6,6 @@
 #include <windows.h>
 
 static WCHAR lt__win_pending_high = 0;
-static DWORD lt__win_mouse_held = 0; /* buttons down in the last record */
 
 static HANDLE lt__win_input_handle(void) {
   return GetStdHandle(STD_INPUT_HANDLE);
@@ -72,8 +71,8 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
         vy = csbi.srWindow.Top;
       }
 
-      if (lt__win_mouse_event(&rec.Event.MouseEvent, vx, vy,
-                              &lt__win_mouse_held, ev))
+      if (lt__win_mouse_event(&rec.Event.MouseEvent, vx, vy, &lt__g.mouse_held,
+                              ev))
         return LT_OK;
       continue;
     }
@@ -125,6 +124,10 @@ int lt__plat_get_fds(int *ttyfd, int *resizefd) {
 }
 
 int lt__plat_set_mouse(int enable) {
+  /* No records arrive while mouse input is off, so releases are missed. */
+  if (!enable)
+    lt__g.mouse_held = 0;
+
   HANDLE in = lt__win_input_handle();
   if (in == NULL || in == INVALID_HANDLE_VALUE)
     return LT_OK; /* best-effort: nothing to toggle */
