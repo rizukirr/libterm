@@ -171,6 +171,36 @@ int main(void) {
     (void)drain(master, buf, sizeof(buf));
   }
 
+  /* The deadline passes in the middle of the reply, at each parser state. The
+   * rest arrives later: no event comes from it, and the next key is 'z'. */
+  {
+    static const char reply[] = "\x1b]11;rgb:ffff/ffff/ffff\x1b\\z";
+    const size_t len = sizeof(reply) - 1;
+    const size_t cuts[] = {1, 2, 12, len - 3, len - 2};
+    for (size_t i = 0; i < sizeof(cuts) / sizeof(cuts[0]); i++) {
+      uint32_t rgb = 0;
+      struct lt_event ev;
+      preload(master, reply, cuts[i]);
+      assert(lt_query_color(LT_COLOR_DEFAULT_BG, &rgb, 50) == LT_ERR_NO_EVENT);
+      preload(master, reply + cuts[i], len - cuts[i]);
+      assert(lt_peek_event(&ev, 1000) == LT_OK);
+      assert(ev.type == LT_EVENT_KEY && ev.ch == 'z' && ev.key == 0);
+      assert(lt_peek_event(&ev, 0) == LT_ERR_NO_EVENT);
+      (void)drain(master, buf, sizeof(buf));
+    }
+  }
+
+  /* Esc typed just before the deadline is delivered as Esc. */
+  {
+    uint32_t rgb = 0;
+    struct lt_event ev;
+    preload(master, "\x1b", 1);
+    assert(lt_query_color(LT_COLOR_DEFAULT_BG, &rgb, 50) == LT_ERR_NO_EVENT);
+    assert(lt_peek_event(&ev, 1000) == LT_OK);
+    assert(ev.type == LT_EVENT_KEY && ev.key == LT_KEY_ESC);
+    (void)drain(master, buf, sizeof(buf));
+  }
+
   /* Argument validation. */
   {
     uint32_t rgb = 0;
