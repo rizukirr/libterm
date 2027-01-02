@@ -372,5 +372,31 @@ int main(void) {
            LT__KEY_NOMATCH);
   }
 
+  /* ESC [ I and ESC [ O with LT_INPUT_FOCUS: focus in and out, other fields 0.
+   * Without it: consumed without an event. */
+  {
+    static const char *const seqs[] = {"\x1b[I", "\x1b[O"};
+    static const uint8_t types[] = {LT_EVENT_FOCUS_IN, LT_EVENT_FOCUS_OUT};
+    for (size_t i = 0; i < 2; i++) {
+      const unsigned char *seq = (const unsigned char *)seqs[i];
+      struct lt_event e;
+      size_t used = 0;
+      memset(&e, 0xAA, sizeof(e));
+      assert(lt__key_decode(seq, 3, LT_INPUT_FOCUS, &e, &used) ==
+             LT__KEY_MATCH);
+      assert(used == 3 && e.type == types[i]);
+      assert(e.mod == 0 && e.key == 0 && e.ch == 0 && e.action == 0);
+      assert(e.w == 0 && e.h == 0 && e.x == 0 && e.y == 0);
+
+      used = 0;
+      assert(lt__key_decode(seq, 3, LT_INPUT_ALT, &e, &used) ==
+             LT__KEY_DISCARD);
+      assert(used == 3);
+    }
+    /* ESC O I (SS3) is not a focus report: no match. */
+    assert(lt__key_decode((const unsigned char *)"\x1bOI", 3, LT_INPUT_FOCUS,
+                          &ev, &consumed) == LT__KEY_NOMATCH);
+  }
+
   return 0;
 }

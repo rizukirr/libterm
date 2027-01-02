@@ -60,6 +60,10 @@ extern "C" {
 #define LT_EVENT_KEY 1
 #define LT_EVENT_RESIZE 2
 #define LT_EVENT_MOUSE 3
+/* The terminal window gained or lost focus. Every other field is 0. Delivered
+ * only with LT_INPUT_FOCUS. */
+#define LT_EVENT_FOCUS_IN 4
+#define LT_EVENT_FOCUS_OUT 5
 
 /* ---- keys (subset; mirror termbox2) ---- */
 #define LT_KEY_F1 (0xFFFF - 0)
@@ -405,6 +409,11 @@ LT_API int lt_get_fds(int *ttyfd, int *resizefd);
  * protocol / Win32 console). Releases are dropped at delivery, before the
  * caller sees them; press and repeat events are always delivered. */
 #define LT_INPUT_RELEASE 16
+/* Deliver LT_EVENT_FOCUS_IN and LT_EVENT_FOCUS_OUT. Off by default. libterm
+ * does not report the focus state at the time the flag is set, and does not
+ * synthesize key releases on focus loss. On POSIX the terminal has to support
+ * xterm mode 1004. */
+#define LT_INPUT_FOCUS 32
 
 /* Select how input is reported, an OR of LT_INPUT_* flags. LT_INPUT_ESC (the
  * default) reports a lone ESC as its own key and an Alt-combo as ESC followed
@@ -412,7 +421,9 @@ LT_API int lt_get_fds(int *ttyfd, int *resizefd);
  * set. OR in LT_INPUT_MOUSE to enable SGR (1006) mouse reporting with drags
  * as LT_MOD_MOTION (emits the enable handshake; clearing it emits the
  * disable). OR in LT_INPUT_RELEASE to receive key-release events (suppressed
- * by default). LT_INPUT_CURRENT queries without changing. Returns the
+ * by default). OR in LT_INPUT_FOCUS to receive focus events (emits
+ * ESC [ ? 1004 h, clearing it emits ESC [ ? 1004 l, as does lt_shutdown).
+ * LT_INPUT_CURRENT queries without changing. Returns the
  * resulting mode (the current mode for LT_INPUT_CURRENT). */
 LT_API int lt_set_input_mode(int mode);
 
