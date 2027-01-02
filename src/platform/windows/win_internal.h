@@ -30,10 +30,13 @@ int lt__win_key_event(const KEY_EVENT_RECORD *k, lt_uchar cp, int input_mode,
 
 /* Map one console MOUSE_EVENT_RECORD to an LT_EVENT_MOUSE lt_event.
  * viewport_left/top are csbi.srWindow.Left/Top so coords are emitted 0-based
- * and viewport-relative. Returns 1 if an event was produced, 0 to drop (events
- * libterm does not model: MOUSE_HWHEELED). */
+ * and viewport-relative. *held carries the button state of the previous record
+ * (0 at first) and is updated. Returns 1 if an event was produced, 0 to drop
+ * (events libterm does not model: MOUSE_HWHEELED and the buttons past the
+ * third). */
 int lt__win_mouse_event(const MOUSE_EVENT_RECORD *m, SHORT viewport_left,
-                        SHORT viewport_top, struct lt_event *ev);
+                        SHORT viewport_top, uint32_t *held,
+                        struct lt_event *ev);
 
 /* Map `what` (LT_COLOR_DEFAULT_FG / LT_COLOR_DEFAULT_BG / palette index)
  * against an already-fetched console screen buffer info. Pure: tests drive

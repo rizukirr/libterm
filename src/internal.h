@@ -56,6 +56,7 @@ struct lt__state {
   int width;
   int height;
   int input_mode;
+  uint32_t mouse_held; /* Windows: buttons down in the last mouse record */
   int output_mode;
   int cur_x;
   int cur_y;
