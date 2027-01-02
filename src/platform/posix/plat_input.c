@@ -654,6 +654,12 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
   struct timeval tv;
   struct timeval *tv_ptr = NULL;
 
+  /* Input that yields no event re-enters the wait. A held key with no event
+   * repeats faster than most timeouts, so only the time left is waited for. */
+  long long deadline = timeout_ms > 0 ? lt__posix_now_ms() + timeout_ms : 0;
+  int wait_ms = timeout_ms;
+  bool waited = false;
+
   while (true) {
     memset(ev, 0, sizeof(*ev));
 
@@ -667,6 +673,14 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
       ch = (lt_uchar)pb;
       n = 1;
     } else {
+      if (waited && timeout_ms > 0) {
+        long long left = deadline - lt__posix_now_ms();
+        if (left <= 0)
+          return LT_ERR_NO_EVENT;
+        wait_ms = (int)left;
+      }
+      waited = true;
+
       fd_set rfds;
       FD_ZERO(&rfds);
       FD_SET(ttyfd, &rfds);
@@ -676,9 +690,9 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
       memset(&tv, 0, sizeof(tv));
       tv_ptr = NULL;
 
-      if (timeout_ms >= 0) {
-        tv.tv_sec = timeout_ms / 1000;
-        tv.tv_usec = (timeout_ms % 1000) * 1000;
+      if (wait_ms >= 0) {
+        tv.tv_sec = wait_ms / 1000;
+        tv.tv_usec = (wait_ms % 1000) * 1000;
         tv_ptr = &tv;
       }
 
@@ -740,7 +754,7 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
           }
 
           if (m == LT__KEY_DISCARD) {
-            /* Recognized bytes (a stray OSC reply) that yield no event. */
+            /* Recognized bytes (e.g. a stray OSC reply) that yield no event. */
             if (consumed < len) {
               memmove(seq, seq + consumed, len - consumed);
               len -= consumed;
