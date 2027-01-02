@@ -132,6 +132,7 @@ The [-] rows name POSIX-only syscall/terminfo failures. The producing call sites
 | `TB_EVENT_KEY` | `LT_EVENT_KEY` | declared, emitted (POSIX [~], Windows [x]) |
 | `TB_EVENT_RESIZE` | `LT_EVENT_RESIZE` | declared, emitted on both platforms (Windows console resize event, POSIX SIGWINCH/self-pipe path) |
 | `TB_EVENT_MOUSE` | `LT_EVENT_MOUSE` | declared. Emitted on POSIX (SGR 1006 reports → button in `key`, 0-based coords in `x`/`y`, modifiers in `mod`) and on Windows (`MOUSE_EVENT_RECORD` → same fields, gated on `LT_INPUT_MOUSE`, tested in `tests/test_win_mouse.c`) |
+| (none) | `LT_EVENT_FOCUS_IN`, `LT_EVENT_FOCUS_OUT` | declared, libterm addition. Emitted on POSIX (`ESC [ I` and `ESC [ O`, xterm mode 1004) and on Windows (`FOCUS_EVENT` records), gated on `LT_INPUT_FOCUS`, tested in `tests/test_focus_mode.c` and `tests/test_win_focus.c` |
 
 ### Keys (`TB_KEY_*` → `LT_KEY_*`)
 
@@ -169,7 +170,7 @@ Declared: `LT_BOLD`, `LT_UNDERLINE`, `LT_REVERSE`, `LT_ITALIC`, `LT_BLINK`, `LT_
 
 ### Input modes (`TB_INPUT_*` → `LT_INPUT_*`)
 
-Declared: `LT_INPUT_CURRENT`, `LT_INPUT_ESC`, `LT_INPUT_ALT`, `LT_INPUT_MOUSE`, `LT_INPUT_COMPAT`. Consumed: `lt_init` defaults to `LT_INPUT_ESC`, and the POSIX input path branches on `LT_INPUT_ESC` vs `LT_INPUT_ALT` for Alt-combos (Windows uses explicit modifier state, always `LT_INPUT_ALT`-style). `LT_INPUT_MOUSE` is consumed on POSIX: setting it emits the SGR mouse tracking-enable handshake, and the input parser turns the resulting reports into `LT_EVENT_MOUSE` events (Windows mouse pending). `LT_INPUT_COMPAT` is a **deliberate libterm divergence from termbox2** (no equivalent flag there). By default libterm runs the *modern* model, where control bytes are normalized to `ch`+`mod` and kitty enhancement is negotiated. Setting `LT_INPUT_COMPAT` restores termbox2's control-byte-in-`key` semantics and suppresses kitty negotiation (popping the enhancement on switch).
+Declared: `LT_INPUT_CURRENT`, `LT_INPUT_ESC`, `LT_INPUT_ALT`, `LT_INPUT_MOUSE`, `LT_INPUT_COMPAT`, `LT_INPUT_RELEASE`, `LT_INPUT_FOCUS`. Consumed: `lt_init` defaults to `LT_INPUT_ESC`, and the POSIX input path branches on `LT_INPUT_ESC` vs `LT_INPUT_ALT` for Alt-combos (Windows uses explicit modifier state, always `LT_INPUT_ALT`-style). `LT_INPUT_MOUSE` is consumed on POSIX: setting it emits the SGR mouse tracking-enable handshake, and the input parser turns the resulting reports into `LT_EVENT_MOUSE` events (Windows mouse pending). `LT_INPUT_COMPAT` is a **deliberate libterm divergence from termbox2** (no equivalent flag there). By default libterm runs the *modern* model, where control bytes are normalized to `ch`+`mod` and kitty enhancement is negotiated. Setting `LT_INPUT_COMPAT` restores termbox2's control-byte-in-`key` semantics and suppresses kitty negotiation (popping the enhancement on switch). `LT_INPUT_FOCUS` is another libterm addition: setting it enables xterm mode 1004 and delivers the focus events.
 
 ### Output modes (`TB_OUTPUT_*` → `LT_OUTPUT_*`)
 

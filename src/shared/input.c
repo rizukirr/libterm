@@ -1,6 +1,8 @@
 #include "internal.h"
 #include "platform.h"
 
+#include <string.h>
+
 /* Read one event from the platform layer, dropping key releases unless the
  * caller opted in via LT_INPUT_RELEASE. The drop happens here (the single
  * choke point both platforms' events flow through), so a caller that switches
@@ -41,6 +43,7 @@ int lt_get_fds(int *ttyfd, int *resizefd) {
 int lt_set_input_mode(int mode) {
   if (mode == LT_INPUT_CURRENT)
     return lt__g.input_mode;
+  int changed = mode ^ lt__g.input_mode;
   lt__g.input_mode = mode;
 
   /* Toggle mouse reporting to match the requested mode. The platform layer owns
@@ -57,6 +60,11 @@ int lt_set_input_mode(int mode) {
     } else if (!want_kitty && lt__g.kitty_active) {
       (void)lt__plat_kitty_disable();
       lt__g.kitty_active = false;
+    }
+
+    if (changed & LT_INPUT_FOCUS) {
+      const char *seq = (mode & LT_INPUT_FOCUS) ? "\x1b[?1004h" : "\x1b[?1004l";
+      (void)lt__plat_write(seq, strlen(seq));
     }
     (void)lt__plat_flush();
   }

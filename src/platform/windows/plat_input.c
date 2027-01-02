@@ -5,6 +5,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <string.h>
+
 static WCHAR lt__win_pending_high = 0;
 
 static HANDLE lt__win_input_handle(void) {
@@ -77,8 +79,15 @@ int lt__plat_read_event(struct lt_event *ev, int timeout_ms) {
       continue;
     }
 
-    if (rec.EventType != KEY_EVENT)
-      continue;
+    if (rec.EventType != KEY_EVENT) {
+      if (rec.EventType != FOCUS_EVENT || !(lt__g.input_mode & LT_INPUT_FOCUS))
+        continue;
+      lt__win_pending_high = 0;
+      memset(ev, 0, sizeof(*ev));
+      ev->type = rec.Event.FocusEvent.bSetFocus ? LT_EVENT_FOCUS_IN
+                                                : LT_EVENT_FOCUS_OUT;
+      return LT_OK;
+    }
 
     KEY_EVENT_RECORD kev = rec.Event.KeyEvent;
     WCHAR ch16 = kev.uChar.UnicodeChar;

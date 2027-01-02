@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Added
+- Focus events. With `LT_INPUT_FOCUS` set, `lt_poll_event` and `lt_peek_event` report `LT_EVENT_FOCUS_IN` and `LT_EVENT_FOCUS_OUT` when the terminal window gains or loses focus, on POSIX (xterm mode 1004) and Windows (`FOCUS_EVENT` console records). Without the flag POSIX input consumes `ESC [ I` and `ESC [ O` without an event.
+
 ### Changed
 - `lt_present` lets the terminal scroll when a block of rows moved up or down, and paints only the rows that became visible. Scrolling a 200x60 screen of text by one line sends 621 bytes instead of 31,445 and takes about 40% less CPU time. It uses the scroll region, line feed and reverse index (`ESC [ t ; b r`, LF, `ESC M`), and applies to full-width rows only.
 

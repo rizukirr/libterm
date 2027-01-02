@@ -78,6 +78,11 @@ int lt_shutdown(void) {
     lt__g.kitty_active = false;
   }
 
+  if (lt__g.input_mode & LT_INPUT_FOCUS) {
+    static const char focus_off[] = "\x1b[?1004l";
+    (void)lt__plat_write(focus_off, sizeof(focus_off) - 1);
+  }
+
   static const char sgr_reset[] = "\x1b[0m";
   (void)lt__plat_write(sgr_reset, sizeof(sgr_reset) - 1);
 

@@ -578,6 +578,14 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
        * through to NOMATCH so the caller stops waiting immediately. */
       if (last < 0x40)
         return LT__KEY_PARTIAL;
+    } else if (len == 3 && (seq[2] == 'I' || seq[2] == 'O')) {
+      /* xterm mode 1004 focus reports, ESC [ I and ESC [ O. */
+      *consumed = 3;
+      if (!(input_mode & LT_INPUT_FOCUS))
+        return LT__KEY_DISCARD;
+      *out = (struct lt_event){.type = seq[2] == 'I' ? LT_EVENT_FOCUS_IN
+                                                     : LT_EVENT_FOCUS_OUT};
+      return LT__KEY_MATCH;
     }
   }
 
