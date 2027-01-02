@@ -8,6 +8,7 @@ set(LIBTERM_SHARED_SOURCES
     shared/input.c
     shared/keymap.c
     shared/output.c
+    shared/scroll.c
     shared/sgr.c
     shared/utf8.c
     shared/wcwidth.c

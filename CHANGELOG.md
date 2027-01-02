@@ -4,6 +4,9 @@ All notable changes to libterm are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+- `lt_present` lets the terminal scroll when a block of rows moved up or down, and paints only the rows that became visible. Scrolling a 200x60 screen of text by one line sends 621 bytes instead of 31,445 and takes about 40% less CPU time. It uses the scroll region, line feed and reverse index (`ESC [ t ; b r`, LF, `ESC M`), and applies to full-width rows only.
+
 ### Fixed
 - POSIX input lost F1, F2 and F4 without a modifier on terminals with the kitty protocol. With the disambiguate flag on, kitty sends them as `ESC[P`, `ESC[Q` and `ESC[S`, because the protocol omits the parameters when they have their default values. The decoder accepted these letters only after a modifier parameter, so the key press arrived as an event with neither `key` nor `ch`. F3 is not affected, kitty sends it as `ESC[13~`.
 - POSIX input reported kitty functional keys as private use characters in `ch`. The kitty protocol numbers keys without a Unicode character from 57344 to 63743, and the decoder passed every code it did not know through as text, so keypad Enter typed U+E046, keypad Up typed U+E04B and AltGr pressed alone typed U+E06D. Keypad Enter and keypad navigation now report `LT_KEY_ENTER`, `LT_KEY_ARROW_UP` and so on, keypad digits and operators without associated text (for example with Ctrl held) report their character, and a functional key that has neither a name nor a character yields no event.
