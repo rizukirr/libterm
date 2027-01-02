@@ -904,7 +904,7 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
   for (;;) {
     long long remaining = deadline - lt__posix_now_ms();
     if (remaining <= 0)
-      return LT_ERR_NO_EVENT;
+      break;
 
     fd_set rfds;
     FD_ZERO(&rfds);
@@ -919,7 +919,7 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
       return LT_ERR_POLL;
     }
     if (src == 0)
-      return LT_ERR_NO_EVENT;
+      break;
 
     unsigned char b;
     ssize_t n = read(ttyfd, &b, 1);
@@ -981,4 +981,16 @@ int lt__plat_query_color(int what, uint32_t *rgb, int timeout_ms) {
       /* wrong number / malformed / overlong: keep waiting for the deadline */
     }
   }
+
+  /* Deadline passed inside an escape sequence. Put its prefix back so the
+   * decoder joins it with the bytes still to come: it drops an OSC reply whole
+   * and reports a lone ESC as the Esc key. The payload read so far is not
+   * needed for that. */
+  if (st != SCAN)
+    lt__posix_pushback_push(0x1b);
+  if (st == COLLECT || st == COLLECT_ESC)
+    lt__posix_pushback_push(']');
+  if (st == COLLECT_ESC)
+    lt__posix_pushback_push(0x1b);
+  return LT_ERR_NO_EVENT;
 }
