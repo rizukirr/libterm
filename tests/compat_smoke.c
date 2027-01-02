@@ -205,6 +205,9 @@ int main(void) {
     tb_put_cell(0, 0, &cell);
   } /* function-like macro expands + links */
 
+  /* tb_last_errno() == EINTR compiles with no other include, as in termbox2. */
+  sink += (long long)(EINTR);
+
   (void)sink;
   return 0;
 }
