@@ -508,6 +508,8 @@ static bool lt__posix_parse_mouse_sgr(const unsigned char *seq, size_t seq_len,
     return false;
 
   int cb = num[0];
+  if (!lt__mouse_button_known(cb))
+    return false;
 
   /* Low two bits select the button. Bit 6 (64) promotes 0/1 to wheel
    * up/down. */

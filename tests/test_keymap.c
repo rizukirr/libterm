@@ -54,6 +54,22 @@ int main(void) {
   assert(lt__key_decode((const unsigned char *)"\x1b[R", 3, 0, &ev,
                         &consumed) == LT__KEY_NOMATCH);
 
+  /* Horizontal wheel 66 and 67, 70 with Shift, buttons 8 and 9 (128, 129),
+   * pressed and released, and codes past the last button (256, 10000000):
+   * consumed without an event. */
+  {
+    static const char *const seqs[] = {"\x1b[<66;5;5M",  "\x1b[<67;5;5M",
+                                       "\x1b[<70;5;5M",  "\x1b[<128;5;5M",
+                                       "\x1b[<128;5;5m", "\x1b[<129;5;5M",
+                                       "\x1b[<256;5;5M", "\x1b[<10000000;5;5M"};
+    for (size_t i = 0; i < sizeof(seqs) / sizeof(seqs[0]); i++) {
+      size_t n = strlen(seqs[i]);
+      assert(lt__key_decode((const unsigned char *)seqs[i], n, 0, &ev,
+                            &consumed) == LT__KEY_DISCARD);
+      assert(consumed == n);
+    }
+  }
+
   /* F1-F4 with modifiers: CSI 1;<mod> P..S (xterm, Windows Terminal). */
   {
     struct lt_event e = decode_ok("\x1b[1;5P", 6, 0);
