@@ -211,11 +211,11 @@ static enum lt__key_match lt__match_csi_param(const unsigned char *seq,
   return LT__KEY_MATCH;
 }
 
-/* xterm button codes: 66 and 67 are the horizontal wheel, and bit 7 (128)
- * marks the extra buttons 8 to 11. Their low two bits look like the right
- * button, a release or the left button. */
+/* xterm button codes: 66 and 67 are the horizontal wheel, and 128 and up are
+ * the extra buttons 8 to 11 or no button at all. Their low two bits look like
+ * an ordinary button or a release. */
 bool lt__mouse_button_known(int cb) {
-  return !(cb & 128) && (cb & (64 | 2)) != (64 | 2);
+  return cb < 128 && (cb & (64 | 2)) != (64 | 2);
 }
 
 /* SGR (1006) mouse: ESC [ < Cb ; Cx ; Cy (M|m). Returns MATCH/PARTIAL/NOMATCH,
