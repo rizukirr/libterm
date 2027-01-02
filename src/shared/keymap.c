@@ -492,6 +492,26 @@ static void lt__decode_control_byte(unsigned char b, int input_mode,
   out->mod = 0;
 }
 
+/* xterm mode 1004 focus reports, ESC [ I and ESC [ O, and NOMATCH for anything
+ * else. Out of line and cold: inlined into lt__key_decode, it slows the
+ * parametric key parsers. */
+#if defined(__GNUC__)
+__attribute__((noinline, cold))
+#endif
+static enum lt__key_match lt__match_focus(const unsigned char *seq, size_t len,
+                                          int input_mode, struct lt_event *out,
+                                          size_t *consumed) {
+  unsigned char final = len == 3 ? seq[2] : 0;
+  if (final != 'I' && final != 'O')
+    return LT__KEY_NOMATCH;
+  *consumed = 3;
+  if (!(input_mode & LT_INPUT_FOCUS))
+    return LT__KEY_DISCARD;
+  *out = (struct lt_event){.type = final == 'I' ? LT_EVENT_FOCUS_IN
+                                                : LT_EVENT_FOCUS_OUT};
+  return LT__KEY_MATCH;
+}
+
 enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
                                   int input_mode, struct lt_event *out,
                                   size_t *consumed) {
@@ -578,14 +598,8 @@ enum lt__key_match lt__key_decode(const unsigned char *seq, size_t len,
        * through to NOMATCH so the caller stops waiting immediately. */
       if (last < 0x40)
         return LT__KEY_PARTIAL;
-    } else if (len == 3 && (seq[2] == 'I' || seq[2] == 'O')) {
-      /* xterm mode 1004 focus reports, ESC [ I and ESC [ O. */
-      *consumed = 3;
-      if (!(input_mode & LT_INPUT_FOCUS))
-        return LT__KEY_DISCARD;
-      *out = (struct lt_event){.type = seq[2] == 'I' ? LT_EVENT_FOCUS_IN
-                                                     : LT_EVENT_FOCUS_OUT};
-      return LT__KEY_MATCH;
+    } else {
+      return lt__match_focus(seq, len, input_mode, out, consumed);
     }
   }
 
